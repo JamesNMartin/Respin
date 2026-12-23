@@ -35,6 +35,9 @@ SOURCES=(
   "harfbuzz|15.2.0|https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz|e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb"
   "libass|0.17.5|https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz|2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc"
   "zimg|3.0.6|https://github.com/sekrit-twc/zimg/archive/refs/tags/release-3.0.6.tar.gz|be89390f13a5c9b2388ce0f44a5e89364a20c1c57ce46d382b1fcc3967057577"
+  "libdvdread|7.1.1|https://downloads.videolan.org/pub/videolan/libdvdread/7.1.1/libdvdread-7.1.1.tar.xz|a0d47876548bec806774bbf8dbf20bb19ba139464383156b32eb8e59915b90a9|https://download.videolan.org/pub/videolan/libdvdread/7.1.1/libdvdread-7.1.1.tar.xz"
+  "libdvdnav|7.0.0|https://downloads.videolan.org/pub/videolan/libdvdnav/7.0.0/libdvdnav-7.0.0.tar.xz|a2a18f5ad36d133c74bf9106b6445806fa253b09141a46392550394b647b221e|https://download.videolan.org/pub/videolan/libdvdnav/7.0.0/libdvdnav-7.0.0.tar.xz"
+  "libbluray|1.5.0|https://downloads.videolan.org/pub/videolan/libbluray/1.5.0/libbluray-1.5.0.tar.xz|f676408e91a5d321abf8b8d4dfdae36205c297dab5c54c3ec519639025f474a2|https://download.videolan.org/pub/videolan/libbluray/1.5.0/libbluray-1.5.0.tar.xz"
 )
 
 log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*" >&2; }
@@ -308,6 +311,20 @@ if ! done_marker zimg; then
   mark_done zimg
 fi
 
+meson_build libdvdread -Dlibdvdcss=disabled -Ddlfcn=builtin
+meson_build libdvdnav
+
+if ! done_marker libbluray; then
+  log "Building libbluray"
+  unpack libbluray
+  options=(--cross-file /work/cross.txt --prefix "$PREFIX" --libdir lib --default-library static --buildtype release)
+  meson setup build-udfread contrib/libudfread "${options[@]}" -Denable_examples=false
+  ninja -C build-udfread install
+  meson setup build . "${options[@]}" -Denable_tools=false -Dbdj_jar=disabled -Dfontconfig=disabled -Dfreetype=disabled -Dlibxml2=disabled
+  ninja -C build install
+  mark_done libbluray
+fi
+
 log "Building FFmpeg $(version ffmpeg)"
 unpack ffmpeg
 for p in /src/patches/*.patch; do
@@ -336,6 +353,7 @@ done
   --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libzimg \
   --enable-ffnvcodec --enable-nvenc --enable-nvdec --enable-cuvid \
   --enable-amf --enable-libvpl \
+  --enable-libdvdread --enable-libdvdnav --enable-libbluray \
   --enable-d3d11va --enable-dxva2 --enable-mediafoundation \
   | tee /work/ffmpeg-configure.txt
 
@@ -382,6 +400,10 @@ copy_license fribidi COPYING
 copy_license harfbuzz COPYING
 copy_license libass COPYING
 copy_license zimg COPYING
+copy_license libdvdread COPYING
+copy_license libdvdnav COPYING
+copy_license libbluray COPYING
+copy_license libbluray contrib/libudfread/COPYING
 sed -n '1,/\*\//p' "$SRC/amf/AMF/core/Factory.h" > "$OUT/licenses/amf-LICENSE.txt"
 sed -n '1,/\*\//p' "$SRC/nv-codec-headers/include/ffnvcodec/nvEncodeAPI.h" > "$OUT/licenses/nv-codec-headers-LICENSE.txt"
 

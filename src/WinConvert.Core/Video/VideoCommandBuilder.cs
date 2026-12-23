@@ -29,6 +29,7 @@ public sealed record VideoJob
     public int Pass { get; init; }
     public string? PassLogName { get; init; }
     public string? BurnSubtitleFile { get; init; }
+    public string? ChaptersFile { get; init; }
 }
 
 public sealed record Geometry(CropRect Crop, int ScaleWidth, int ScaleHeight, bool Scale, int OutputWidth, int OutputHeight);
@@ -36,6 +37,7 @@ public sealed record Geometry(CropRect Crop, int ScaleWidth, int ScaleHeight, bo
 public static class VideoCommandBuilder
 {
     private static readonly string[] SubtitleFileExtensions = [".srt", ".ass", ".ssa", ".vtt"];
+    private static readonly string[] DiscOnlyAudio = ["pcm_dvd", "pcm_bluray"];
 
     public static IReadOnlyList<ExternalSubtitle> FindSubtitleFiles(string input)
     {
@@ -147,14 +149,15 @@ public static class VideoCommandBuilder
     private static AudioPlan PlanAudio(AudioTrackInfo t, VideoOptions o)
     {
         var c = o.Container;
-        var canCopy = t.Codec is not null && (c.AudioPassthrough.Contains("*") || c.AudioPassthrough.Contains(t.Codec));
+        var discOnly = DiscOnlyAudio.Contains(t.Codec);
+        var canCopy = t.Codec is not null && !discOnly && (c.AudioPassthrough.Contains("*") || c.AudioPassthrough.Contains(t.Codec));
         var changes = o.Mixdown != Mixdown.Keep || o.NormalizeAudio;
         var choice = o.AudioCodec;
         if (choice == AudioCodecChoice.Copy && (!canCopy || changes)) choice = AudioCodecChoice.Auto;
         if (choice == AudioCodecChoice.Auto)
         {
             if (canCopy && !changes) return new AudioPlan(t, "copy", 0, 0, false);
-            choice = c.Id == "webm" ? AudioCodecChoice.Opus : AudioCodecChoice.Aac;
+            choice = c.Id == "webm" ? AudioCodecChoice.Opus : discOnly && !changes && c.Id == "mkv" ? AudioCodecChoice.Flac : AudioCodecChoice.Aac;
         }
         if (choice == AudioCodecChoice.Copy) return new AudioPlan(t, "copy", 0, 0, false);
         if (!c.AudioCodecs.Contains(choice)) choice = c.Id == "webm" ? AudioCodecChoice.Opus : AudioCodecChoice.Aac;
@@ -203,6 +206,23 @@ public static class VideoCommandBuilder
         var audioKbps = tracks.Audio.Sum(a => a.IsCopy ? (int)((a.Track.BitRate ?? 192_000) / 1000) : a.BitrateKbps == 0 ? 900 : a.BitrateKbps);
         var totalKbps = o.TargetSizeMb * 8 * 1024 * 1024 / 1000 / seconds * 0.97;
         return Math.Max(100, (int)(totalKbps - audioKbps));
+    }
+
+    public static string? ChapterMetadata(MediaInfo info, VideoOptions o)
+    {
+        if (info.Disc?.Chapters is not { Count: > 1 } chapters) return null;
+        var start = o.Start ?? TimeSpan.Zero;
+        var end = start + TimeSpan.FromSeconds(ClipSeconds(info, o));
+        var text = new StringBuilder(";FFMETADATA1\n");
+        for (var i = 0; i < chapters.Count; i++)
+        {
+            var from = chapters[i] > start ? chapters[i] : start;
+            var to = i + 1 < chapters.Count && chapters[i + 1] < end ? chapters[i + 1] : end;
+            if (to <= from) continue;
+            text.Append(CultureInfo.InvariantCulture,
+                $"[CHAPTER]\nTIMEBASE=1/1000\nSTART={(long)(from - start).TotalMilliseconds}\nEND={(long)(to - start).TotalMilliseconds}\ntitle=Chapter {i + 1}\n");
+        }
+        return text.ToString();
     }
 
     public static double ClipSeconds(MediaInfo info, VideoOptions o)
@@ -404,13 +424,16 @@ public static class VideoCommandBuilder
         if (!copy) args.AddRange(RtxVsrDeviceArgs(job));
         if (o.Start is { } startAt) args.AddRange(["-ss", Seconds(startAt)]);
         if (o.End is { } en) args.AddRange(["-to", Seconds(en)]);
-        args.AddRange(["-i", job.Input]);
+        args.AddRange(info.InputArguments(job.Input));
         if (job.Pass != 1)
+        {
             foreach (var ext in job.ExternalSubtitles)
             {
                 if (o.Start is { } s2) args.AddRange(["-ss", Seconds(s2)]);
                 args.AddRange(["-i", ext.Path]);
             }
+            if (job.ChaptersFile is { } chaptersFile) args.AddRange(["-f", "ffmetadata", "-i", chaptersFile]);
+        }
 
         string? chain = null;
         if (!copy)
@@ -425,7 +448,8 @@ public static class VideoCommandBuilder
             foreach (var a in tracks.Audio) args.AddRange(["-map", $"0:{a.Track.Index}"]);
             foreach (var s in tracks.Subtitles) args.AddRange(["-map", $"{s.InputIndex}:{s.StreamIndex}"]);
             args.AddRange(["-map_metadata", o.KeepMetadata ? "0" : "-1"]);
-            args.AddRange(["-map_chapters", o.KeepChapters && o.Container.Chapters ? "0" : "-1"]);
+            var chapterInput = job.ChaptersFile is null ? "0" : (1 + job.ExternalSubtitles.Count).ToString(CultureInfo.InvariantCulture);
+            args.AddRange(["-map_chapters", o.KeepChapters && o.Container.Chapters ? chapterInput : "-1"]);
         }
 
         if (copy)
@@ -451,6 +475,7 @@ public static class VideoCommandBuilder
             var a = tracks.Audio[i];
             var n = i.ToString(CultureInfo.InvariantCulture);
             args.AddRange([$"-c:a:{n}", a.Codec]);
+            if (info.Disc is not null && a.Track.Language is { } audioLanguage) args.AddRange([$"-metadata:s:a:{n}", $"language={audioLanguage}"]);
             if (a.IsCopy) continue;
             if (a.BitrateKbps > 0) args.AddRange([$"-b:a:{n}", $"{a.BitrateKbps}k"]);
             if (a.Channels > 0) args.AddRange([$"-ac:a:{n}", a.Channels.ToString(CultureInfo.InvariantCulture)]);
@@ -464,7 +489,7 @@ public static class VideoCommandBuilder
             var s = tracks.Subtitles[i];
             var n = i.ToString(CultureInfo.InvariantCulture);
             args.AddRange([$"-c:s:{n}", s.OutputCodec]);
-            if (s.ExternalPath is not null && s.Language is not null) args.AddRange([$"-metadata:s:s:{n}", $"language={s.Language}"]);
+            if ((s.ExternalPath is not null || info.Disc is not null) && s.Language is not null) args.AddRange([$"-metadata:s:s:{n}", $"language={s.Language}"]);
         }
 
         if (o.Container.Id is "mp4" or "mov" && o.WebOptimized) args.AddRange(["-movflags", "+faststart"]);

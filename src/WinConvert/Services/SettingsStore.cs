@@ -20,6 +20,9 @@ public sealed class AppSettings
     public string? NamePattern { get; set; }
     public bool RecycleOriginals { get; set; }
     public bool OpenFolderWhenDone { get; set; }
+    public bool SendToNas { get; set; }
+    public string? NasId { get; set; }
+    public bool DeleteAfterSending { get; set; }
     public bool VideoMode { get; set; } = true;
     public WinConvert.Core.Video.VideoSettingsData? Video { get; set; }
     public string? VideoPresetName { get; set; }

@@ -28,12 +28,69 @@ public sealed class CliTests(SourceFixture fx) : IClassFixture<SourceFixture>, I
         };
         psi.Environment["WINCONVERT_FFMPEG"] = Path.GetDirectoryName(fx.Paths.Ffmpeg);
         psi.Environment["WINCONVERT_PRESETS"] = Path.Combine(_dir, "presets.json");
+        psi.Environment["WINCONVERT_NAS"] = Path.Combine(_dir, "nas.json");
+        psi.RedirectStandardInput = true;
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
+        p.StandardInput.Close();
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEndAsync();
         Assert.True(p.WaitForExit(120_000), "winconvert-cli timed out");
         return new Result(p.ExitCode, stdout.Result, stderr.Result);
+    }
+
+    private void AddUnreachableNas() => new WinConvert.Core.Nas.NasStore(Path.Combine(_dir, "nas.json")).Upsert(new()
+    {
+        Id = "winconvert-test-" + Guid.NewGuid().ToString("N"), Name = "Attic", Protocol = WinConvert.Core.Nas.NasProtocol.Sftp,
+        Host = "127.0.0.1", Port = 1, UserName = "nobody", Folder = "/media",
+    });
+
+    [Fact]
+    public void Ftp_needs_an_acknowledgment_that_it_is_not_secure()
+    {
+        string[] add = ["nas", "add", "Old box", "--protocol", "ftp", "--host", "127.0.0.1", "--port", "1", "-u", "me", "--no-password"];
+        var refused = Run(add);
+        Assert.Equal(2, refused.Exit);
+        Assert.Contains("without encryption", refused.Err);
+        Assert.Contains("--accept-insecure-ftp", refused.Err);
+
+        var accepted = Run([.. add, "--accept-insecure-ftp"]);
+        Assert.Equal(1, accepted.Exit);
+        Assert.False(File.Exists(Path.Combine(_dir, "nas.json")));
+    }
+
+    [Theory]
+    [InlineData("Choose --protocol", "nas", "add", "Box", "--host", "x")]
+    [InlineData("--port must be", "nas", "add", "Box", "--protocol", "sftp", "--host", "x", "--port", "70000")]
+    [InlineData("Unknown NAS action", "nas", "paint", "Box")]
+    [InlineData("No NAS connection named", "nas", "test", "Box")]
+    [InlineData("No NAS connection named", "convert", "x.wav", "-f", "flac", "--nas", "Box")]
+    [InlineData("only applies with --nas", "convert", "x.wav", "-f", "flac", "--delete-after-upload")]
+    public void Nas_mistakes_are_explained(string expected, params string[] args)
+    {
+        var r = Run(args);
+        Assert.Equal(2, r.Exit);
+        Assert.Contains(expected, r.Err);
+    }
+
+    [Fact]
+    public void Nas_connections_are_listed()
+    {
+        Directory.CreateDirectory(_dir);
+        AddUnreachableNas();
+        var nas = Assert.Single(Run("nas", "--json").Json.EnumerateArray());
+        Assert.Equal("Attic", nas.GetProperty("name").GetString());
+        Assert.True(nas.GetProperty("secure").GetBoolean());
+    }
+
+    [Fact]
+    public void Nothing_is_converted_when_the_nas_cannot_be_reached()
+    {
+        Directory.CreateDirectory(_dir);
+        AddUnreachableNas();
+        var r = Run("convert", fx.Sources["mono8k.ogg"], "-f", "flac", "-o", Path.Combine(_dir, "out"), "--nas", "attic");
+        Assert.Equal(1, r.Exit);
+        Assert.False(File.Exists(Out("mono8k.flac")));
     }
 
     private string Out(string name) => Path.Combine(_dir, "out", name);

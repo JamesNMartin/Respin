@@ -6,6 +6,9 @@ A video and audio converter for Windows. Drop in files or whole folders, pick a 
   container without re-encoding.
 - **Uses your graphics card**: NVIDIA (NVENC), AMD (AMF) and Intel (Quick Sync) encoders are found automatically,
   with the CPU encoders HandBrake uses (x264, x265, SVT-AV1) for the best quality for the size.
+- **Rips CDs, DVDs and Blu-rays** that aren't copy-protected, from a disc drive, an ISO image or a copied disc folder.
+- **Sends results to your NAS**: finished files can go straight to a NAS over SMB, SFTP or FTP, sorted into folders for
+  music, TV shows and videos, with upload progress.
 - **Built-in presets** for general use, Discord and email size limits, YouTube, phones, TVs, consoles, media servers,
   editing and archiving.
 - **Everything you need to adjust**: quality, bitrate or a target file size, resolution, black bar removal, rotation,
@@ -31,7 +34,8 @@ needs an NVIDIA RTX 40 series or newer, AMD Radeon RX 7000 or newer, or Intel Ar
 
 ## How to use
 
-1. **Add files**: drag files or folders onto the window, or use **Add files** / **Add folder**.
+1. **Add files**: drag files or folders onto the window, or use **Add files** / **Add folder**. For a CD, DVD or
+   Blu-ray, see [Ripping discs](#ripping-cds-dvds-and-blu-rays).
 2. **Choose the video settings**: pick a preset from **Presets**, or choose the format and settings yourself.
 3. **If your list also has audio files**, the button says **Next: audio settings**. It takes you to the **Audio**
    tab, where you choose the audio format; there you can also choose to keep only the sound of the videos.
@@ -43,6 +47,46 @@ To turn videos into audio files (for example, the soundtrack as MP3), use the **
 
 The eye button on a video in the list shows a **preview** of one frame with your current settings, so you can check
 cropping, size and burned-in subtitles before converting.
+
+### Ripping CDs, DVDs and Blu-rays
+
+1. Put the disc in the drive and press **Add disc**. No drive? Choose **Open other** there to open an ISO image or a
+   folder copied from a disc, or drag either onto the window.
+2. Tick the titles or tracks you want. On movie discs the longest title is ticked for you, as it's usually the movie;
+   several titles of similar length are usually the episodes of a series.
+3. Check the names. For music CDs you can type the artist, album and track names; they're filled in when the disc
+   itself has them. They become the file names and tags.
+4. Press **Add**, choose your settings and convert as usual. Titles keep their chapters and track languages. Files
+   from a drive go in your Videos or Music folder unless you choose another.
+
+**Copy-protected discs can't be read.** That includes most movies sold on DVD and Blu-ray. WinConvert doesn't break
+copy protection; it tells you when a disc has it. Home movies, discs you burned yourself, many independent releases
+and ordinary music CDs work.
+
+If a music CD is scratched, WinConvert reads the damaged spots several times. It tells you if any couldn't be read, so
+you know which track to listen to.
+
+### Sending files to a NAS
+
+1. Under **Save to**, tick **Also send to a NAS**. The first time, WinConvert asks for the details of your NAS. You can
+   add more and change them later in **Settings** ▸ **NAS**.
+2. Choose how to connect:
+   - **SMB** is normal Windows file sharing. It's the easiest choice for most home NAS devices. Give the name of the
+     shared folder, such as `media`.
+   - **SFTP** is encrypted and also works well over the internet. Turn it on in your NAS's settings first. The first
+     time, WinConvert shows the NAS's key and asks whether it's yours; later it warns you if the key changes.
+   - **FTP isn't secure.** Your password and files are sent without encryption, so anyone on the same network could read
+     them. WinConvert only uses it after you tick that you understand. Choose SMB or SFTP if your NAS has them.
+3. Press **Test** to check the connection, then **Save**.
+4. Press **Convert** as usual. Each file is uploaded as soon as it's converted, and the list shows its progress and
+   speed.
+
+Files are sorted for you: music goes in `Music\Artist\Album`, episodes in `TV Shows\Show\Season 01` (when the file name
+has something like `Show S01E02`), and other videos in `Videos`. You can change these under **How files are sorted**.
+
+The converted file also stays on your PC, unless you tick **Delete the copy on this PC once it's sent**. It's only
+deleted after the upload has been checked. If an upload fails, the file is kept and you can press **Send again**. Your
+NAS password is stored by Windows in Credential Manager, not in WinConvert's settings.
 
 ### Video settings
 
@@ -96,7 +140,7 @@ ordinary scaling, especially for low-resolution or heavily compressed videos.
   original is only moved once its conversion succeeded, and never from a drive without a Recycle Bin.
 - **Right-click in File Explorer**: turn on **Convert with WinConvert** in Settings to send files and folders straight
   to WinConvert. On Windows 11 it's under **Show more options**. If WinConvert is already open, the files join its list.
-- **Keyboard**: Ctrl+O adds files, Ctrl+Shift+O adds a folder, Ctrl+Enter converts, Esc cancels, and Delete
+- **Keyboard**: Ctrl+O adds files, Ctrl+Shift+O adds a folder, Ctrl+D adds a disc, Ctrl+Enter converts, Esc cancels, and Delete
   removes the selected files from the list.
 
 ## Command line
@@ -109,6 +153,12 @@ and presets:
 .\winconvert-cli convert movie.mkv -f mkv --vcodec h265 --rf 20 --audio eng --subs eng
 .\winconvert-cli convert clip.mov -f mp4 --target-size 9.5MB --res 720
 .\winconvert-cli convert "D:\Music\Album" -f flac
+.\winconvert-cli disc E:      # what's on a CD, DVD or Blu-ray; ISO images and disc folders work too
+.\winconvert-cli convert E: --titles main -f mkv --subs all -o "D:\Movies"
+.\winconvert-cli convert E: -f flac -o "D:\Music"
+.\winconvert-cli nas          # your NAS connections; "help nas" shows how to add one
+.\winconvert-cli convert "D:\Music\Album" -f flac --nas "My NAS"
+.\winconvert-cli nas send "My NAS" "D:\Converted"
 .\winconvert-cli presets      # your presets and the built-in ones
 .\winconvert-cli encoders     # which CPU and GPU encoders work on this PC
 .\winconvert-cli formats      # every format; "formats mp3" lists its quality settings
@@ -121,7 +171,8 @@ everything converted, 1 when some files failed, 2 for a mistake in the command, 
 
 ## Uninstall
 
-If you turned on the File Explorer menu, turn it off in Settings first. Then delete the WinConvert folder. To
+If you turned on the File Explorer menu, turn it off in Settings first. If you added a NAS, remove it there too, so its
+saved password is deleted. Then delete the WinConvert folder. To
 remove your settings and presets too, delete `%LOCALAPPDATA%\WinConvert`.
 
 ## License and credits
@@ -129,8 +180,11 @@ remove your settings and presets too, delete `%LOCALAPPDATA%\WinConvert`.
 WinConvert is released under the [MIT License](LICENSE).
 
 It converts with [FFmpeg](https://ffmpeg.org), included as a separate program under the GPL v3, together with x264,
-x265, SVT-AV1, libvpx, dav1d, libass and other open-source libraries. Their licenses are in the app's
+x265, SVT-AV1, libvpx, dav1d, libass, libdvdread, libdvdnav, libbluray and other open-source libraries. Their licenses are in the app's
 `ffmpeg\licenses` folder, and their exact source code is attached to each release as
 `WinConvert-<version>-ffmpeg-sources.zip`.
+
+NAS connections use [SSH.NET](https://github.com/sshnet/SSH.NET), [FluentFTP](https://github.com/robinrodricks/FluentFTP)
+and [Bouncy Castle](https://www.bouncycastle.org). Their licenses are in `THIRD-PARTY-NOTICES.txt`.
 
 Building WinConvert yourself? See [BUILDING.md](BUILDING.md).

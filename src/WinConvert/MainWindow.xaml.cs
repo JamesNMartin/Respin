@@ -43,7 +43,9 @@ public sealed partial class MainWindow : Window
 
         ViewModel.PickFolder = PickFolderAsync;
         ViewModel.OpenFolder = OpenFolder;
+        ViewModel.OpenDisc = path => ShowDiscDialogAsync(path);
         InitExplorerMenuSwitch();
+        AppWindow.Closing += AppWindow_Closing;
         ModeBar.SelectedItem = ModeBar.Items[Math.Clamp(ViewModel.ModeIndex, 0, 1)];
         ViewModel.PropertyChanged += (_, e) =>
         {
@@ -125,7 +127,7 @@ public sealed partial class MainWindow : Window
                 ViewMode = PickerViewMode.List,
                 CommitButtonText = "Add",
             };
-            foreach (var ext in SupportedInputs.AudioExtensions.Concat(SupportedInputs.VideoExtensions))
+            foreach (var ext in SupportedInputs.AudioExtensions.Concat(SupportedInputs.VideoExtensions).Append(".iso"))
                 picker.FileTypeFilter.Add(ext);
             var files = await picker.PickMultipleFilesAsync();
             if (files is { Count: > 0 })
@@ -240,12 +242,21 @@ public sealed partial class MainWindow : Window
     public async Task AddFromCommandLineAsync(IReadOnlyList<string> paths)
     {
         if (paths.Count == 0) return;
+        await WaitUntilLoadedAsync();
         if (ViewModel.IsBusy)
         {
             ViewModel.StatusMessage = "Wait for the current conversion to finish, then add more files.";
             return;
         }
         await ViewModel.AddPathsAsync(paths);
+    }
+
+    private async Task WaitUntilLoadedAsync()
+    {
+        if (Content is not FrameworkElement { IsLoaded: false } root) return;
+        var loaded = new TaskCompletionSource();
+        root.Loaded += (_, _) => loaded.TrySetResult();
+        await loaded.Task;
     }
 
     private void ModeBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)

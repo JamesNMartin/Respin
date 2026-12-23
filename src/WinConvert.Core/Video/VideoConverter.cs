@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
+using WinConvert.Core.Discs;
 
 namespace WinConvert.Core.Video;
 
@@ -10,6 +12,8 @@ public sealed partial class VideoConverter(string ffmpegPath)
         IProgress<double>? progress = null, CancellationToken ct = default)
     {
         if (info.Video is null) throw new ConversionException("This file has no video track.");
+        using var access = await DiscAccess.EnterAsync(info.Disc, ct).ConfigureAwait(false);
+        DiscAccess.EnsureSameDisc(info.Disc);
         var dir = Path.GetDirectoryName(output)!;
         Directory.CreateDirectory(dir);
         var temp = Path.Combine(dir, $".{Path.GetFileName(output)}.{Environment.ProcessId}.{Guid.NewGuid():N}.partial");
@@ -21,7 +25,7 @@ public sealed partial class VideoConverter(string ffmpegPath)
             CropMode.Auto when !copy => await DetectCropAsync(input, info, ct).ConfigureAwait(false),
             _ => CropRect.Zero,
         };
-        var externals = options.IncludeSubtitleFiles ? VideoCommandBuilder.FindSubtitleFiles(input) : [];
+        var externals = options.IncludeSubtitleFiles && info.Disc is null ? VideoCommandBuilder.FindSubtitleFiles(input) : [];
         var job = new VideoJob
         {
             Input = input, Output = temp, Info = info, Options = options, Encoder = encoder, Crop = crop,
@@ -30,12 +34,20 @@ public sealed partial class VideoConverter(string ffmpegPath)
         var tracks = VideoCommandBuilder.PlanTracks(info, options, externals);
         var seconds = VideoCommandBuilder.ClipSeconds(info, options);
         string? burnFile = null;
+        string? chaptersFile = null;
+        if (options.KeepChapters && options.Container.Chapters && VideoCommandBuilder.ChapterMetadata(info, options) is { } chapterText)
+        {
+            chaptersFile = Path.Combine(Path.GetTempPath(), $"winconvert-{Guid.NewGuid():N}.txt");
+            await File.WriteAllTextAsync(chaptersFile, chapterText, new UTF8Encoding(false), ct).ConfigureAwait(false);
+            job = job with { ChaptersFile = chaptersFile };
+        }
         if (!copy && tracks.Burn is { IsText: true } burn && options.Start is { } start)
         {
             burnFile = Path.Combine(Path.GetTempPath(), $"winconvert-{Guid.NewGuid():N}.ass");
             var extract = new List<string> { "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-ss", VideoCommandBuilder.Seconds(start) };
             if (options.End is { } end) extract.AddRange(["-to", VideoCommandBuilder.Seconds(end)]);
-            extract.AddRange(["-i", burn.ExternalPath ?? input, "-map", $"0:{(burn.ExternalPath is null ? burn.StreamIndex : 0)}", "-c:s", "ass", burnFile]);
+            extract.AddRange(burn.ExternalPath is { } external ? ["-i", external] : info.InputArguments(input));
+            extract.AddRange(["-map", $"0:{(burn.ExternalPath is null ? burn.StreamIndex : 0)}", "-c:s", "ass", burnFile]);
             var r = await FfmpegRunner.RunAsync(ffmpegPath, extract, 0, null, ct).ConfigureAwait(false);
             if (r.ExitCode != 0 || !File.Exists(burnFile)) throw new ConversionException("Couldn't read the subtitles to burn in: " + FfmpegErrors.Clean(r.Errors, r.ExitCode));
             job = job with { BurnSubtitleFile = burnFile };
@@ -72,7 +84,8 @@ public sealed partial class VideoConverter(string ffmpegPath)
         finally
         {
             try { if (File.Exists(temp)) File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            try { if (burnFile is not null && File.Exists(burnFile)) File.Delete(burnFile); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            foreach (var extra in new[] { burnFile, chaptersFile })
+                try { if (extra is not null && File.Exists(extra)) File.Delete(extra); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
 
@@ -113,7 +126,8 @@ public sealed partial class VideoConverter(string ffmpegPath)
         {
             var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "info" };
             if (point > 0) args.AddRange(["-ss", (duration * point).ToString("0.###", CultureInfo.InvariantCulture)]);
-            args.AddRange(["-i", input, "-map", $"0:{v.Index}", "-frames:v", "24", "-vf", "cropdetect=limit=24:round=2:reset=0", "-f", "null", "-"]);
+            args.AddRange(info.InputArguments(input));
+            args.AddRange(["-map", $"0:{v.Index}", "-frames:v", "24", "-vf", "cropdetect=limit=24:round=2:reset=0", "-f", "null", "-"]);
             var result = await FfmpegRunner.RunAsync(ffmpegPath, args, 0, null, ct, captureStderrLines: true).ConfigureAwait(false);
             var last = result.Output.LastOrDefault(l => l.Contains("crop=", StringComparison.Ordinal));
             if (last is null || CropPattern().Match(last) is not { Success: true } m) continue;
@@ -144,13 +158,15 @@ public sealed partial class VideoConverter(string ffmpegPath)
         string input, MediaInfo info, VideoOptions options, VideoEncoder? encoder, double atSeconds, string pngPath, CancellationToken ct = default)
     {
         var v = info.Video ?? throw new ConversionException("This file has no video track.");
+        using var access = await DiscAccess.EnterAsync(info.Disc, ct).ConfigureAwait(false);
+        DiscAccess.EnsureSameDisc(info.Disc);
         var crop = options.Crop switch
         {
             CropMode.Custom => options.CustomCrop,
             CropMode.Auto => await DetectCropAsync(input, info, ct).ConfigureAwait(false),
             _ => CropRect.Zero,
         };
-        var externals = options.IncludeSubtitleFiles ? VideoCommandBuilder.FindSubtitleFiles(input) : [];
+        var externals = options.IncludeSubtitleFiles && info.Disc is null ? VideoCommandBuilder.FindSubtitleFiles(input) : [];
         var job = new VideoJob
         {
             Input = input, Output = pngPath, Info = info, Options = options with { Start = null, End = null }, Encoder = encoder,
@@ -162,7 +178,8 @@ public sealed partial class VideoConverter(string ffmpegPath)
         var at = atSeconds.ToString("0.###", CultureInfo.InvariantCulture);
         var args = new List<string> { "-hide_banner", "-nostdin", "-y", "-loglevel", "error" };
         if (chain.Length > 0) args.AddRange(VideoCommandBuilder.RtxVsrDeviceArgs(job));
-        args.AddRange(["-copyts", "-ss", at, "-i", input]);
+        args.AddRange(["-copyts", "-ss", at]);
+        args.AddRange(info.InputArguments(input));
         foreach (var ext in externals) args.AddRange(["-ss", at, "-i", ext.Path]);
         if (chain.Length > 0) args.AddRange(["-filter_complex", chain, "-map", "[vout]"]);
         else args.AddRange(["-map", $"0:{v.Index}", "-vf", "format=rgb24"]);

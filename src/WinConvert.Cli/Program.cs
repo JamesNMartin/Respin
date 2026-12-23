@@ -81,7 +81,9 @@ internal static class Program
             "probe" => await ProbeAsync(ArgParser.Parse(rest, [new("json")])),
             "presets" => Presets(ArgParser.Parse(rest, [new("json")])),
             "encoders" => await EncodersAsync(ArgParser.Parse(rest, [new("json")])),
-            _ => throw new UsageException($"Unknown command \"{args[0]}\". Commands: convert, formats, probe, presets, encoders, help."),
+            "disc" => await DiscCommand.RunAsync(ArgParser.Parse(rest, [new("json")])),
+            "nas" => await NasCommand.RunAsync(ArgParser.Parse(rest, NasCommand.Options)),
+            _ => throw new UsageException($"Unknown command \"{args[0]}\". Commands: convert, formats, probe, presets, encoders, disc, nas, help."),
         };
     }
 

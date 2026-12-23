@@ -1,0 +1,11 @@
+--- a/fftools/ffmpeg_demux.c
++++ b/fftools/ffmpeg_demux.c
+@@ -601,6 +601,8 @@
+ 
+             d->pkt_heartbeat->pts          = pkt->pts;
+             d->pkt_heartbeat->time_base    = pkt->time_base;
++            if (!strcmp(f->ctx->iformat->name, "dvdvideo"))
++                d->pkt_heartbeat->pts -= av_rescale_q(2, (AVRational){ 1, 1 }, pkt->time_base);
+             d->pkt_heartbeat->opaque       = (void*)(intptr_t)PKT_OPAQUE_SUB_HEARTBEAT;
+ 
+             ret = do_send(d, ds1, d->pkt_heartbeat, 0, "heartbeat");

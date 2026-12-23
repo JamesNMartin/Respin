@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using WinConvert.Core;
+using WinConvert.Core.Discs;
+using WinConvert.Core.Nas;
 using WinConvert.Core.Video;
 
 namespace WinConvert.Cli;
@@ -15,6 +17,7 @@ internal static class ConvertCommand
         new("quality", 'q', true),
         new("preset", 'p', true),
         new("output", 'o', true),
+        new("titles", 't', true),
         new("keep-structure"),
         new("name", 'n', true),
         new("if-exists", null, true),
@@ -25,6 +28,8 @@ internal static class ConvertCommand
         new("no-cover"),
         new("jobs", 'j', true),
         new("recycle-originals"),
+        new("nas", null, true),
+        new("delete-after-upload"),
         new("dry-run"),
         new("json"),
         new("quiet"),
@@ -33,6 +38,9 @@ internal static class ConvertCommand
     private sealed class FileResult
     {
         public required string Input { get; init; }
+        public DiscSource? Disc { get; init; }
+        public string Label => Disc is null ? Input : $"{Disc.Path} {(Disc.Kind == DiscKind.AudioCd ? "track" : "title")} {TitleNumber}";
+        public int TitleNumber { get; init; }
         public string? Output { get; set; }
         public string Status { get; set; } = "pending";
         public string? Error { get; set; }
@@ -44,6 +52,11 @@ internal static class ConvertCommand
         public double Progress { get; set; }
         public string? QualityNote { get; set; }
         public string? Note { get; set; }
+        public string? NasStatus { get; set; }
+        public string? NasPath { get; set; }
+        public string? NasError { get; set; }
+        public bool LocalDeleted { get; set; }
+        public double UploadProgress { get; set; }
     }
 
     public static async Task<int> RunAsync(ParsedArgs a)
@@ -139,21 +152,16 @@ internal static class ConvertCommand
             var converter = new AudioConverter(engine.Ffmpeg);
             convertOne = async (item, progress, ct) =>
             {
-                await converter.ConvertAsync(item.Input, item.Output!, item.Info!, options, progress, ct);
-                return null;
+                return await converter.ConvertAsync(item.Input, item.Output!, item.Info!, options, progress, ct);
             };
         }
 
         var pattern = a.Get("name") ?? saved?.NamePattern;
         if (NamePattern.Validate(pattern) is { } patternError) throw new UsageException($"--name: {patternError}");
 
-        var policy = a.Get("if-exists")?.ToLowerInvariant() switch
-        {
-            null or "rename" => ExistingFilePolicy.Rename,
-            "overwrite" or "replace" => ExistingFilePolicy.Overwrite,
-            "skip" => ExistingFilePolicy.Skip,
-            var other => throw new UsageException($"--if-exists must be rename, overwrite or skip, not \"{other}\"."),
-        };
+        var policy = ParsePolicy(a.Get("if-exists"));
+        var nas = a.Get("nas") is { } nasName ? NasCommand.Find(nasName) : null;
+        if (nas is null && a.Has("delete-after-upload")) throw new UsageException("--delete-after-upload only applies with --nas.");
 
         string? outputDir = null;
         if (a.Get("output") is { } o)
@@ -171,9 +179,33 @@ internal static class ConvertCommand
             jobs = Math.Min(jobs, maxJobs);
         }
 
-        var inputs = InputExpander.Expand(a.Positionals);
-        if (inputs.Count == 0) throw new UsageException("No audio or video files found.");
+        var discs = a.Positionals.Where(DiscCommand.IsDisc).ToList();
+        if (a.Has("titles") && discs.Count == 0) throw new UsageException("--titles is for discs, but none was given.");
+        var inputs = InputExpander.Expand(a.Positionals.Except(discs));
         var results = inputs.Select(i => new FileResult { Input = i.File, Root = i.Root }).ToList();
+        foreach (var path in discs)
+        {
+            DiscInfo disc;
+            try
+            {
+                disc = await new DiscScanner(engine.Ffmpeg).ScanAsync(path);
+            }
+            catch (DiscException ex)
+            {
+                results.Add(new FileResult { Input = path, Status = "unsupported", Error = ex.Message });
+                continue;
+            }
+            var folder = DiscAccess.IsOpticalDrive(disc.Path) ? Directory.GetCurrentDirectory() : DiscScanner.DefaultFolder(disc);
+            results.AddRange(DiscCommand.Choose(disc, a.Get("titles")).Select(t => new FileResult
+            {
+                Input = disc.VirtualPath(t, folder),
+                Root = disc.Kind == DiscKind.AudioCd ? Path.Combine(folder, disc.FolderName) : null,
+                Disc = t.Source,
+                TitleNumber = t.Number,
+                Info = disc.KnownInfo(t),
+            }));
+        }
+        if (results.Count == 0) throw new UsageException("No audio or video files found.");
 
         using var cts = new CancellationTokenSource();
         var cancelPresses = 0;
@@ -191,15 +223,37 @@ internal static class ConvertCommand
         var display = new ProgressDisplay(enabled: !quiet && !Console.IsErrorRedirected);
         var stopwatch = Stopwatch.StartNew();
 
+        await using var uploader = nas is null ? null : new NasUploader(nas, NasCommand.Secrets.Read(nas.Id), policy);
+        if (uploader is not null && !a.Has("dry-run"))
+        {
+            display.Status($"Connecting to {nas!.Name}…");
+            try
+            {
+                await uploader.ConnectAsync(cts.Token);
+            }
+            catch (NasException ex)
+            {
+                display.Clear();
+                if (json) Program.WriteJson(new { Error = ex.Message });
+                else Console.Error.WriteLine($"winconvert-cli: {ex.Message} Nothing was converted.");
+                return ExitCodes.SomeFailed;
+            }
+            catch (OperationCanceledException)
+            {
+                display.Clear();
+                return ExitCodes.Canceled;
+            }
+        }
+
         var prober = new MediaProber(engine.Ffprobe);
         var probeGate = new SemaphoreSlim(Math.Clamp(Environment.ProcessorCount / 2, 2, 8));
         display.Status($"Reading {results.Count} file{(results.Count == 1 ? "" : "s")}…");
-        await Task.WhenAll(results.Select(async item =>
+        await Task.WhenAll(results.Where(r => r.Status == "pending").Select(async item =>
         {
             await probeGate.WaitAsync();
             try
             {
-                item.Info = await prober.ProbeAsync(item.Input, cts.Token);
+                item.Info ??= item.Disc is { } disc ? await prober.ProbeAsync(disc, cts.Token) : await prober.ProbeAsync(item.Input, cts.Token);
                 if (unsupported(item.Info) is { } reason)
                 {
                     item.Status = "unsupported";
@@ -207,10 +261,15 @@ internal static class ConvertCommand
                 }
             }
             catch (OperationCanceledException) { item.Status = "canceled"; }
+            catch (DiscException ex)
+            {
+                item.Status = "unsupported";
+                item.Error = ex.Message;
+            }
             catch (Exception ex) when (ex is InvalidDataException or IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
             {
                 item.Status = "unsupported";
-                item.Error = $"Not a readable audio or video file ({ex.Message.TrimEnd('.')}).";
+                item.Error = $"{(item.Disc is null ? "Not a readable audio or video file" : "This title can't be read")} ({ex.Message.TrimEnd('.')}).";
             }
             finally
             {
@@ -242,6 +301,23 @@ internal static class ConvertCommand
                 item.Error = "A file with that name already exists.";
             }
         }
+        if (nas is not null)
+        {
+            foreach (var item in results.Where(r => r.Status == "pending"))
+            {
+                var remote = NasOrganizer.RemotePath(nas, item.Output!, videoMode, item.Info?.Tags);
+                item.NasPath = NasUploader.Display(nas, remote);
+                if (policy != ExistingFilePolicy.Skip || a.Has("dry-run")) continue;
+                try
+                {
+                    if (!await uploader!.ExistsAsync(remote, cts.Token)) continue;
+                    item.Status = "skipped";
+                    item.Output = item.NasPath;
+                    item.Error = "A file with that name already exists on the NAS.";
+                }
+                catch (Exception ex) when (ex is NasException or OperationCanceledException) { break; }
+            }
+        }
         foreach (var item in results.Where(r => r.Status is "unsupported" or "skipped"))
             Report(item, json, display);
 
@@ -258,13 +334,60 @@ internal static class ConvertCommand
         }
 
         var gate = new SemaphoreSlim(jobs);
+        var uploadGate = new SemaphoreSlim(NasUploader.DefaultParallel);
         var tasks = new List<Task>();
         var finished = 0;
+        string? sending = null;
         void UpdateProgress()
         {
-            var running = toConvert.Where(r => r.Status == "converting").Select(r => r.Progress).Sum();
+            var converting = toConvert.Any(r => r.Status is "converting" or "pending");
+            var share = nas is null ? 1 : 0.5;
+            var running = toConvert.Where(r => r.Status == "converting").Sum(r => r.Progress * share)
+                        + toConvert.Where(r => r.NasStatus is "waiting" or "sending").Sum(r => share + r.UploadProgress * share);
             var overall = toConvert.Count == 0 ? 1 : (finished + running) / toConvert.Count;
-            display.Status($"[{finished}/{toConvert.Count}] {overall:P0} converting to {formatName}…");
+            display.Status($"[{finished}/{toConvert.Count}] {overall:P0}{(converting ? $" converting to {formatName}…" : "")}{sending}");
+        }
+
+        async Task UploadAsync(FileResult item)
+        {
+            item.NasStatus = "waiting";
+            try
+            {
+                await uploadGate.WaitAsync(cts.Token);
+                try
+                {
+                    item.NasStatus = "sending";
+                    var progress = new NasReporter(p =>
+                    {
+                        item.UploadProgress = p.Fraction;
+                        sending = $" sending {Path.GetFileName(item.Output)} {p.Fraction:P0} {p.SpeedText}";
+                        UpdateProgress();
+                    });
+                    var remote = NasOrganizer.RemotePath(nas!, item.Output!, videoMode, item.Info?.Tags);
+                    var result = await uploader!.SendAsync(item.Output!, remote, progress, cts.Token);
+                    item.NasPath = NasUploader.Display(nas!, result.RemotePath);
+                    item.NasStatus = result.Skipped ? "skipped" : "sent";
+                    if (a.Has("delete-after-upload") && result.Verified)
+                    {
+                        File.Delete(item.Output!);
+                        item.LocalDeleted = true;
+                    }
+                }
+                finally
+                {
+                    uploadGate.Release();
+                    sending = null;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                item.NasStatus = "canceled";
+            }
+            catch (Exception ex)
+            {
+                if (item.NasStatus != "sent") item.NasStatus = "failed";
+                item.NasError = ex.Message;
+            }
         }
 
         try
@@ -282,7 +405,7 @@ internal static class ConvertCommand
                         item.Note = await convertOne(item, progress, cts.Token);
                         item.Status = "converted";
                         item.Seconds = Math.Round(sw.Elapsed.TotalSeconds, 2);
-                        if (a.Has("recycle-originals"))
+                        if (a.Has("recycle-originals") && item.Disc is null)
                         {
                             try
                             {
@@ -306,11 +429,12 @@ internal static class ConvertCommand
                     }
                     finally
                     {
-                        Interlocked.Increment(ref finished);
                         gate.Release();
-                        Report(item, json, display);
-                        UpdateProgress();
                     }
+                    if (nas is not null && item.Status == "converted") await UploadAsync(item);
+                    Interlocked.Increment(ref finished);
+                    Report(item, json, display);
+                    UpdateProgress();
                 }));
             }
         }
@@ -333,21 +457,26 @@ internal static class ConvertCommand
             switch (item.Status)
             {
                 case "converted":
-                    Console.WriteLine($"converted  {item.Input} -> {item.Output}");
-                    if (item.OriginalRecycled) Console.WriteLine($"recycled   {item.Input}");
-                    if (item.Note is not null) Console.Error.WriteLine($"note       {item.Input}: {item.Note}");
-                    if (item.RecycleError is not null) Console.Error.WriteLine($"kept       {item.Input}: {item.RecycleError}");
+                    Console.WriteLine($"converted  {item.Label} -> {item.Output}");
+                    if (item.OriginalRecycled) Console.WriteLine($"recycled   {item.Label}");
+                    if (item.NasStatus is "sent") Console.WriteLine($"sent       {item.Output} -> {item.NasPath}");
+                    if (item.NasStatus is "skipped") Console.WriteLine($"not sent   {item.Output}: {item.NasPath} already exists");
+                    if (item.LocalDeleted) Console.WriteLine($"deleted    {item.Output}");
+                    if (item.NasError is not null) Console.Error.WriteLine($"{(item.NasStatus == "failed" ? "not sent" : "kept"),-10} {item.Output}: {item.NasError}");
+                    if (item.Note is not null) Console.Error.WriteLine($"note       {item.Label}: {item.Note}");
+                    if (item.RecycleError is not null) Console.Error.WriteLine($"kept       {item.Label}: {item.RecycleError}");
                     break;
                 case "planned":
-                    Console.WriteLine($"would convert  {item.Input} -> {item.Output}");
+                    Console.WriteLine($"would convert  {item.Label} -> {item.Output}");
+                    if (item.NasPath is not null) Console.WriteLine($"would send     {item.Output} -> {item.NasPath}");
                     break;
                 case "skipped":
-                    Console.WriteLine($"skipped    {item.Input}: {item.Output} already exists");
+                    Console.WriteLine($"skipped    {item.Label}: {item.Output} already exists");
                     break;
                 case "canceled":
                     break;
                 default:
-                    Console.Error.WriteLine($"{item.Status,-10} {item.Input}: {item.Error}");
+                    Console.Error.WriteLine($"{item.Status,-10} {item.Label}: {item.Error}");
                     break;
             }
             display.Redraw();
@@ -359,6 +488,9 @@ internal static class ConvertCommand
         int Count(string s) => results.Count(r => r.Status == s);
         var failed = Count("failed") + Count("unsupported");
         var canceled = Count("canceled");
+        var notSent = results.Count(r => r.NasStatus == "failed");
+        var sent = results.Count(r => r.NasStatus == "sent");
+        var usesNas = results.Any(r => r.NasStatus is not null);
 
         if (json)
         {
@@ -371,13 +503,17 @@ internal static class ConvertCommand
                 Skipped = Count("skipped"),
                 Failed = failed,
                 Canceled = canceled,
+                Sent = usesNas ? sent : (int?)null,
+                NotSent = usesNas ? notSent : (int?)null,
                 Seconds = Math.Round(elapsed.TotalSeconds, 2),
                 Note = advice,
                 Files = results.Select(r => new
                 {
-                    r.Input, r.Output, r.Status, r.Error, r.Seconds, r.QualityNote, r.Note,
+                    Input = r.Label, r.Output, r.Status, r.Error, r.Seconds, r.QualityNote, r.Note,
                     OriginalRecycled = r.OriginalRecycled ? true : (bool?)null,
                     r.RecycleError,
+                    Nas = r.NasPath is null ? null : new { Path = r.NasPath, Status = r.NasStatus, Error = r.NasError },
+                    LocalDeleted = r.LocalDeleted ? true : (bool?)null,
                 }),
             });
         }
@@ -389,15 +525,25 @@ internal static class ConvertCommand
                     ? $"Would convert {Count("planned")} of {results.Count} file{(results.Count == 1 ? "" : "s")}"
                     : $"Converted {Count("converted")} of {results.Count} file{(results.Count == 1 ? "" : "s")} in {elapsed.TotalSeconds:0.0}s",
             };
+            if (sent > 0) parts.Add($"{sent} sent to the NAS");
+            if (notSent > 0) parts.Add($"{notSent} not sent (kept on this PC; try \"winconvert-cli nas send\")");
             if (failed > 0) parts.Add($"{failed} failed");
             if (Count("skipped") is var skipped and > 0) parts.Add($"{skipped} skipped");
             if (canceled > 0) parts.Add($"{canceled} canceled");
             Console.Error.WriteLine(string.Join(" · ", parts) + ".");
         }
 
-        if (canceled > 0) return ExitCodes.Canceled;
-        return failed > 0 ? ExitCodes.SomeFailed : ExitCodes.Ok;
+        if (canceled > 0 || results.Any(r => r.NasStatus == "canceled")) return ExitCodes.Canceled;
+        return failed + notSent > 0 ? ExitCodes.SomeFailed : ExitCodes.Ok;
     }
+
+    public static ExistingFilePolicy ParsePolicy(string? value) => value?.ToLowerInvariant() switch
+    {
+        null or "rename" => ExistingFilePolicy.Rename,
+        "overwrite" or "replace" => ExistingFilePolicy.Overwrite,
+        "skip" => ExistingFilePolicy.Skip,
+        var other => throw new UsageException($"--if-exists must be rename, overwrite or skip, not \"{other}\"."),
+    };
 
     private static int ParseQuality(string value, AudioFormat format, FfmpegCapabilities caps)
     {

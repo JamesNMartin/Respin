@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WinConvert.Core;
+using WinConvert.Core.Discs;
+using WinConvert.Core.Nas;
 using WinConvert.Core.Video;
 using WinConvert.Services;
 
@@ -55,6 +57,7 @@ public sealed partial class MainViewModel : ObservableObject
         RecycleOriginals = _settings.RecycleOriginals;
         OpenFolderWhenDone = _settings.OpenFolderWhenDone;
         ReloadPresets();
+        LoadNas();
         StatusMessage = "";
         ThemeIndex = Math.Clamp(_settings.Theme, 0, 2);
         BackdropIndex = Math.Clamp(_settings.Backdrop, 0, 3);
@@ -75,6 +78,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public Func<Task<string?>>? PickFolder { get; set; }
     public Action<string, string?>? OpenFolder { get; set; }
+    public Func<string, Task>? OpenDisc { get; set; }
 
     public ObservableCollection<ConversionItem> Items { get; } = [];
     [ObservableProperty]
@@ -187,7 +191,7 @@ public sealed partial class MainViewModel : ObservableObject
         var format = SelectedFormat;
         var preset = CatalogPresetIndex ?? format.DefaultPreset;
         var videosAsVideo = HasMixedQueue && MixedVideoIndex == 0;
-        var checkedItems = Items.Where(i => i.Info is { HasAudio: true } && i.State != ItemState.Done && !(videosAsVideo && IsVideoItem(i))).ToList();
+        var checkedItems = Items.Where(i => i.Info is { HasAudio: true } && !i.IsConverted && !(videosAsVideo && IsVideoItem(i))).ToList();
         var toCheck = checkedItems.ToHashSet();
         foreach (var item in Items)
             item.QualityWarning = toCheck.Contains(item) ? QualityAdvisor.CheckFile(item.Info!, format, preset) : null;
@@ -358,7 +362,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanStart), nameof(ConvertButtonText), nameof(CanEditQueue), nameof(IsNextStep), nameof(IsConvertStep))]
+    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanStart), nameof(ConvertButtonText), nameof(CanEditQueue), nameof(IsNextStep), nameof(IsConvertStep), nameof(CanSendAgain))]
     public partial bool IsBusy { get; set; }
 
     public bool IsIdle => !IsBusy;
@@ -414,7 +418,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanStart => !IsBusy && !FfmpegMissing && !HasNamePatternError && Items.Any(i => i.CanConvert || i.State == ItemState.Reading);
 
     private static bool IsVideoItem(ConversionItem i) =>
-        i.Info?.HasVideo ?? SupportedInputs.VideoExtensions.Contains(Path.GetExtension(i.SourcePath), StringComparer.OrdinalIgnoreCase);
+        i.Info?.HasVideo ?? i.IsFromDisc || SupportedInputs.VideoExtensions.Contains(Path.GetExtension(i.SourcePath), StringComparer.OrdinalIgnoreCase);
 
     private IEnumerable<ConversionItem> ConvertibleItems => Items.Where(i => i.State != ItemState.Unsupported);
     public int VideoFileCount => ConvertibleItems.Count(IsVideoItem);
@@ -437,7 +441,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         get
         {
-            if (IsBusy) return "Converting…";
+            if (IsBusy) return _sendingOnly || _nasRun is not null && !_batch.Any(i => i.State is ItemState.Queued or ItemState.Converting) ? "Sending…" : "Converting…";
             if (IsNextStep) return "Next: audio settings";
             var pending = PendingItems.Count();
             if (pending > 0) return pending == 1 ? "Convert 1 file" : $"Convert {pending} files";
@@ -452,7 +456,8 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (Items.Count == 0) return "";
             var size = Items.Sum(i => i.SourceSize);
-            return $"{Items.Count} file{(Items.Count == 1 ? "" : "s")} · {ConversionItem.FormatSize(size)}";
+            var count = $"{Items.Count} {(Items.Any(i => i.IsFromDisc) ? "item" : "file")}{(Items.Count == 1 ? "" : "s")}";
+            return size > 0 ? $"{count} · {ConversionItem.FormatSize(size)}" : count;
         }
     }
 
@@ -478,6 +483,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CanEditQueue));
         OnPropertyChanged(nameof(ConvertButtonText));
         OnPropertyChanged(nameof(QueueSummary));
+        RaiseNasChanged();
         RaiseFlow();
         RaiseQualityAdvice();
     }
@@ -547,6 +553,44 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var list = paths.ToList();
         if (list.Count == 0) return;
+        var discs = await Task.Run(() => list.Where(p => DiscScanner.IsDiscImage(p) || DiscAccess.IsOpticalDrive(p) && p.Length <= 3 || DiscScanner.Locate(p) is not null).ToList());
+        list = list.Except(discs).ToList();
+        if (list.Count > 0) await AddFilesAsync(list);
+        if (OpenDisc is not null)
+            foreach (var disc in discs) await OpenDisc(disc);
+    }
+
+    public async Task<DiscInfo> ScanDiscAsync(string path, CancellationToken ct)
+    {
+        if (_ffmpeg is not { } ff) throw new DiscException("WinConvert is still starting. Try again in a moment.");
+        return await new DiscScanner(ff.Ffmpeg).ScanAsync(path, ct);
+    }
+
+    public void AddDisc(DiscInfo disc, IReadOnlyList<DiscTitle> titles)
+    {
+        var baseFolder = DiscScanner.DefaultFolder(disc);
+        var added = 0;
+        foreach (var title in titles)
+        {
+            if (Items.Any(i => i.IsSameDiscTitle(title.Source))) continue;
+            var item = new ConversionItem(disc, title, baseFolder);
+            Items.Add(item);
+            item.ProbeTask = ProbeAsync(item);
+            added++;
+        }
+        if (added > 0 && !IsBusy) ModeIndex = VideoFileCount > 0 ? 0 : 1;
+        var noun = disc.Kind == DiscKind.AudioCd ? "track" : "title";
+        StatusMessage = added switch
+        {
+            0 => $"Those {noun}s are already in the list.",
+            _ when UseCustomFolder => $"Added {added} {noun}{(added == 1 ? "" : "s")} from \"{disc.Name}\".",
+            _ => $"Added {added} {noun}{(added == 1 ? "" : "s")} from \"{disc.Name}\". Saving in {Path.Combine(baseFolder, disc.FolderName).TrimEnd('\\')}.",
+        };
+        RaiseQueueChanged();
+    }
+
+    private async Task AddFilesAsync(List<string> list)
+    {
         var expanded = await Task.Run(() => SupportedInputs.Expand(list).ToList());
         var existing = new HashSet<string>(Items.Select(i => i.SourcePath), StringComparer.OrdinalIgnoreCase);
         var added = 0;
@@ -580,11 +624,20 @@ public sealed partial class MainViewModel : ObservableObject
         await _probeGate.WaitAsync();
         try
         {
-            var info = await Task.Run(() => new MediaProber(ff.Ffprobe).ProbeAsync(item.SourcePath));
+            var prober = new MediaProber(ff.Ffprobe);
+            var info = item.Disc is { } disc
+                ? item.Info ?? await Task.Run(() => prober.ProbeAsync(disc))
+                : await Task.Run(() => prober.ProbeAsync(item.SourcePath));
             item.Info = info;
-            item.Details = $"{(info.HasVideo ? info.VideoSummary : info.Summary)} · {ConversionItem.FormatSize(item.SourceSize)}";
+            item.Details = $"{(info.HasVideo ? info.VideoSummary : info.Summary)} · {(item.Disc is { } d ? DiscInfo.KindText(d.Kind) : ConversionItem.FormatSize(item.SourceSize))}";
             item.State = info.HasAudio || info.HasVideo ? ItemState.Ready : ItemState.Unsupported;
             if (!info.HasAudio && !info.HasVideo) item.Error = "This file has no audio or video track.";
+        }
+        catch (Exception ex) when (item.IsFromDisc)
+        {
+            item.Details = DiscInfo.KindText(item.Disc!.Kind);
+            item.Error = $"This title can't be read ({ex.Message.TrimEnd('.')}).";
+            item.State = ItemState.Unsupported;
         }
         catch (Exception ex)
         {
@@ -675,6 +728,25 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         SaveSettings();
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        if (SendToNas && SelectedNas is not null)
+        {
+            OverallProgress = 0;
+            IsBusy = true;
+            try
+            {
+                _nasRun = await StartNasRunAsync(afterConverting: true, ct);
+            }
+            catch (Exception ex) when (ex is NasException or OperationCanceledException)
+            {
+                _cts.Dispose();
+                _cts = null;
+                IsBusy = false;
+                StatusMessage = ex is NasException ? $"{ex.Message} Nothing was converted." : "Canceled.";
+                return;
+            }
+        }
         var audioOptions = new ConversionOptions
         {
             Format = SelectedFormat,
@@ -690,8 +762,6 @@ public sealed partial class MainViewModel : ObservableObject
             string.IsNullOrWhiteSpace(NamePattern) ? null : NamePattern.Trim());
         var recycle = RecycleOriginals;
 
-        _cts = new CancellationTokenSource();
-        var ct = _cts.Token;
         _batch = batch;
         foreach (var item in batch) item.ResetForRun();
         IsBusy = true;
@@ -722,10 +792,16 @@ public sealed partial class MainViewModel : ObservableObject
                 foreach (var item in items)
                 {
                     await gate.WaitAsync(ct);
-                    running.Add(start(item));
+                    running.Add(ConvertAndSendAsync(item));
                 }
             }
             catch (OperationCanceledException) { }
+
+            async Task ConvertAndSendAsync(ConversionItem item)
+            {
+                await start(item);
+                await SendAsync(item, ct);
+            }
         }
 
         await Task.WhenAll(
@@ -735,13 +811,15 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var item in batch.Where(i => i.State == ItemState.Queued)) item.State = ItemState.Canceled;
 
         stopwatch.Stop();
+        var nasName = _nasRun?.Nas.Name;
+        await EndNasRunAsync();
         IsBusy = false;
         _cts.Dispose();
         _cts = null;
         UpdateOverallProgress();
-        StatusMessage = Summarize(batch, stopwatch.Elapsed);
+        StatusMessage = Summarize(batch, stopwatch.Elapsed, nasName);
 
-        if (OpenFolderWhenDone && batch.FirstOrDefault(i => i.State == ItemState.Done) is { OutputPath: { } first })
+        if (OpenFolderWhenDone && batch.FirstOrDefault(i => i.CanShowInFolder) is { OutputPath: { } first })
         {
             var folder = UseCustomFolder && Directory.Exists(OutputFolder) ? OutputFolder : Path.GetDirectoryName(first)!;
             OpenFolder?.Invoke(folder, UseCustomFolder ? null : first);
@@ -770,20 +848,23 @@ public sealed partial class MainViewModel : ObservableObject
                 item.State = ItemState.Skipped;
                 return;
             }
+            if (await IsOnNasAsync(item, output, isVideo: false, ct)) return;
 
             item.State = ItemState.Converting;
             var progress = new Progress<double>(p =>
             {
+                if (item.State != ItemState.Converting) return;
                 item.Progress = p * 100;
                 UpdateOverallProgress();
             });
-            await converter.ConvertAsync(item.SourcePath, output, info, options, progress, ct);
+            var note = await converter.ConvertAsync(item.SourcePath, output, info, options, progress, ct);
 
             item.OutputPath = output;
             long size = 0;
             try { size = new FileInfo(output).Length; } catch (IOException) { }
             item.Details = $"Saved as {Path.GetFileName(output)} · {ConversionItem.FormatSize(size)}";
-            if (recycleOriginal)
+            if (note is not null) item.Error = note;
+            if (recycleOriginal && !item.IsFromDisc)
             {
                 try
                 {
@@ -796,7 +877,7 @@ public sealed partial class MainViewModel : ObservableObject
                     item.Error = ex.Message;
                 }
             }
-            item.State = ItemState.Done;
+            item.State = _nasRun is null ? ItemState.Done : ItemState.WaitingToSend;
         }
         catch (OperationCanceledException)
         {
@@ -858,10 +939,12 @@ public sealed partial class MainViewModel : ObservableObject
                 item.State = ItemState.Skipped;
                 return;
             }
+            if (await IsOnNasAsync(item, output, isVideo: true, ct)) return;
 
             item.State = ItemState.Converting;
             var progress = new Progress<double>(p =>
             {
+                if (item.State != ItemState.Converting) return;
                 item.Progress = p * 100;
                 UpdateOverallProgress();
             });
@@ -872,7 +955,7 @@ public sealed partial class MainViewModel : ObservableObject
             try { size = new FileInfo(output).Length; } catch (IOException) { }
             item.Details = $"Saved as {Path.GetFileName(output)} · {ConversionItem.FormatSize(size)}";
             if (note is not null) item.Error = note;
-            if (recycleOriginal)
+            if (recycleOriginal && !item.IsFromDisc)
             {
                 try
                 {
@@ -885,7 +968,7 @@ public sealed partial class MainViewModel : ObservableObject
                     item.Error = ex.Message;
                 }
             }
-            item.State = ItemState.Done;
+            item.State = _nasRun is null ? ItemState.Done : ItemState.WaitingToSend;
         }
         catch (OperationCanceledException)
         {
@@ -929,16 +1012,25 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (_batch.Count == 0) return;
         double total = 0;
+        var share = _nasRun is { AfterConverting: true } ? 0.5 : 1;
         foreach (var i in _batch)
-            total += i.State is ItemState.Converting or ItemState.Queued ? i.Progress : 100;
+            total += i.State switch
+            {
+                ItemState.Converting or ItemState.Queued => i.Progress * share,
+                ItemState.WaitingToSend => 100 * (1 - share),
+                ItemState.Sending => 100 * (1 - share) + i.Progress * share,
+                _ => 100,
+            };
         OverallProgress = total / _batch.Count;
     }
 
-    private static string Summarize(List<ConversionItem> batch, TimeSpan elapsed)
+    private static string Summarize(List<ConversionItem> batch, TimeSpan elapsed, string? nasName)
     {
         int Count(ItemState s) => batch.Count(i => i.State == s);
-        var done = Count(ItemState.Done);
+        var done = Count(ItemState.Done) + Count(ItemState.NotSent);
         var parts = new List<string> { $"Converted {done} of {batch.Count} file{(batch.Count == 1 ? "" : "s")} in {FormatElapsed(elapsed)}" };
+        if (nasName is not null && Count(ItemState.Done) is var sent and > 0) parts.Add($"{sent} sent to {nasName}");
+        if (Count(ItemState.NotSent) is var notSent and > 0) parts.Add($"{notSent} not sent");
         if (Count(ItemState.Failed) is var failed and > 0) parts.Add($"{failed} failed");
         if (Count(ItemState.Skipped) is var skipped and > 0) parts.Add($"{skipped} skipped");
         if (Count(ItemState.Canceled) is var canceled and > 0) parts.Add($"{canceled} canceled");
@@ -965,6 +1057,7 @@ public sealed partial class MainViewModel : ObservableObject
         _settings.NamePattern = string.IsNullOrWhiteSpace(NamePattern) ? null : NamePattern.Trim();
         _settings.RecycleOriginals = RecycleOriginals;
         _settings.OpenFolderWhenDone = OpenFolderWhenDone;
+        SaveNasSettings();
         _settings.VideoMode = IsVideoMode;
         _settings.Video = Video.ToData();
         _settings.VideoPresetName = Video.PresetName;

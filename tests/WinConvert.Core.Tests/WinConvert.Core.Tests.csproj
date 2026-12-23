@@ -15,4 +15,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Discs\discs.zip" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

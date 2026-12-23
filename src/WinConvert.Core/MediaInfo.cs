@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using WinConvert.Core.Discs;
 
 namespace WinConvert.Core;
 
@@ -75,6 +76,10 @@ public sealed record MediaInfo
     public IReadOnlyList<AudioTrackInfo> AudioTracks { get; init; } = [];
     public IReadOnlyList<SubtitleTrackInfo> SubtitleTracks { get; init; } = [];
     public int ChapterCount { get; init; }
+    public IReadOnlyList<TimeSpan> ChapterStarts { get; init; } = [];
+    public DiscSource? Disc { get; init; }
+
+    public IReadOnlyList<string> InputArguments(string path) => Disc?.InputArguments() ?? ["-i", path];
 
     public bool HasAudio => AudioStreamIndex is not null;
     public bool HasVideo => Video is not null;
@@ -145,6 +150,8 @@ public sealed record MediaInfo
         "wmv3" => "WMV",
         "vc1" => "VC-1",
         "mjpeg" => "Motion JPEG",
+        "dvd_subtitle" => "DVD subtitles",
+        "hdmv_pgs_subtitle" => "Blu-ray subtitles",
         _ when codec.StartsWith("pcm_", StringComparison.Ordinal) => "PCM",
         _ when codec.StartsWith("dsd_", StringComparison.Ordinal) => "DSD",
         _ => codec.ToUpperInvariant(),
@@ -155,6 +162,40 @@ public sealed class MediaProber(string ffprobePath)
 {
     public async Task<MediaInfo> ProbeAsync(string path, CancellationToken ct = default)
     {
+        var (exitCode, json, err) = await RunAsync(["-v", "error"], [path], ct).ConfigureAwait(false);
+        if (exitCode != 0 || string.IsNullOrWhiteSpace(json))
+        {
+            var reason = FfmpegErrors.Clean(err.Replace(path + ": ", "", StringComparison.OrdinalIgnoreCase));
+            throw new InvalidDataException(string.IsNullOrWhiteSpace(err) ? "Not a readable media file." : reason);
+        }
+        return Parse(json);
+    }
+
+    public async Task<MediaInfo> ProbeAsync(DiscSource disc, CancellationToken ct = default)
+    {
+        using var access = await DiscAccess.EnterAsync(disc, ct).ConfigureAwait(false);
+        DiscAccess.EnsureSameDisc(disc);
+        var isBluRay = disc.Kind == DiscKind.BluRay;
+        var (exitCode, json, err) = await RunAsync(["-hide_banner", "-v", isBluRay ? "info" : "error"], disc.InputArguments(), ct).ConfigureAwait(false);
+        if (BluRayScanner.IsProtected(err)) throw DiscScanner.Protected(disc.Kind);
+        if (exitCode != 0 || string.IsNullOrWhiteSpace(json))
+            throw new InvalidDataException(string.IsNullOrWhiteSpace(err) ? "This title can't be read." : FfmpegErrors.Clean(err));
+        if (!isBluRay)
+        {
+            var dvd = Parse(json);
+            return dvd with { Disc = disc with { Chapters = dvd.ChapterStarts } };
+        }
+        var details = BluRayScanner.ParseDetails(err);
+        var info = Parse(json, details.Languages);
+        return info with
+        {
+            Disc = disc with { Chapters = details.Chapters },
+            ChapterCount = Math.Max(info.ChapterCount, details.Chapters.Count),
+        };
+    }
+
+    private async Task<(int ExitCode, string Json, string Errors)> RunAsync(IEnumerable<string> logging, IEnumerable<string> input, CancellationToken ct)
+    {
         var psi = new ProcessStartInfo(ffprobePath)
         {
             RedirectStandardOutput = true,
@@ -162,7 +203,7 @@ public sealed class MediaProber(string ffprobePath)
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (var a in new[] { "-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", path })
+        foreach (var a in logging.Concat(["-print_format", "json", "-show_format", "-show_streams", "-show_chapters"]).Concat(input))
             psi.ArgumentList.Add(a);
 
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start ffprobe.");
@@ -177,18 +218,10 @@ public sealed class MediaProber(string ffprobePath)
             try { p.Kill(true); } catch { }
             throw;
         }
-        var json = await stdoutTask.ConfigureAwait(false);
-        var err = await stderrTask.ConfigureAwait(false);
-        if (p.ExitCode != 0 || string.IsNullOrWhiteSpace(json))
-        {
-            var reason = FfmpegErrors.Clean(err.Replace(path + ": ", "", StringComparison.OrdinalIgnoreCase));
-            throw new InvalidDataException(string.IsNullOrWhiteSpace(err) ? "Not a readable media file." : reason);
-        }
-
-        return Parse(json);
+        return (p.ExitCode, await stdoutTask.ConfigureAwait(false), await stderrTask.ConfigureAwait(false));
     }
 
-    public static MediaInfo Parse(string json)
+    public static MediaInfo Parse(string json, IReadOnlyDictionary<int, string>? languagesById = null)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -216,7 +249,7 @@ public sealed class MediaProber(string ffprobePath)
                 var type = Str(s, "codec_type");
                 var index = s.TryGetProperty("index", out var ix) ? ix.GetInt32() : -1;
                 var isCover = s.TryGetProperty("disposition", out var dispo) && dispo.TryGetProperty("attached_pic", out var apic) && apic.GetInt32() == 1;
-                var language = Tag(s, "language") is { } lang && lang != "und" ? lang : null;
+                var language = Tag(s, "language") is { } lang && lang != "und" ? lang : LanguageById(s, languagesById);
                 if (type == "audio")
                 {
                     audioTracks.Add(new AudioTrackInfo(
@@ -258,12 +291,19 @@ public sealed class MediaProber(string ffprobePath)
                 }
             }
         }
-        var chapters = root.TryGetProperty("chapters", out var ch) && ch.ValueKind == JsonValueKind.Array ? ch.GetArrayLength() : 0;
+        var chapters = root.TryGetProperty("chapters", out var ch) && ch.ValueKind == JsonValueKind.Array
+            ? ch.EnumerateArray().Select(c => TimeSpan.FromSeconds(Dbl(c, "start_time") ?? 0)).ToList()
+            : [];
         return info with
         {
-            Tags = tags, Video = video, AudioTracks = audioTracks, SubtitleTracks = subtitleTracks, ChapterCount = chapters,
+            Tags = tags, Video = video, AudioTracks = audioTracks, SubtitleTracks = subtitleTracks, ChapterCount = chapters.Count, ChapterStarts = chapters,
         };
     }
+
+    private static string? LanguageById(JsonElement s, IReadOnlyDictionary<int, string>? languages) =>
+        languages is not null && Str(s, "id") is { } id && id.StartsWith("0x", StringComparison.Ordinal) &&
+        int.TryParse(id.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var n) && languages.TryGetValue(n, out var language) && language != "und"
+            ? language : null;
 
     private static VideoStreamInfo ParseVideo(JsonElement s, int index)
     {

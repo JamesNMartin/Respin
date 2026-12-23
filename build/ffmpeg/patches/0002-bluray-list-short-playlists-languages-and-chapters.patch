@@ -1,0 +1,50 @@
+--- a/libavformat/bluray.c
++++ b/libavformat/bluray.c
+@@ -27,7 +27,7 @@
+ #include "libavutil/opt.h"
+ 
+ #define BLURAY_PROTO_PREFIX     "bluray:"
+-#define MIN_PLAYLIST_LENGTH     180     /* 3 min */
++#define MIN_PLAYLIST_LENGTH     10
+ 
+ typedef struct {
+     const AVClass *class;
+@@ -110,6 +110,29 @@
+     return 0;
+ }
+ 
++static void log_stream_languages(URLContext *h, const BLURAY_STREAM_INFO *streams, int count)
++{
++    for (int i = 0; i < count; i++)
++        if (streams[i].lang[0])
++            av_log(h, AV_LOG_INFO, "stream 0x%04x language %.3s\n", streams[i].pid, (const char *)streams[i].lang);
++}
++
++static void log_playlist_details(URLContext *h)
++{
++    BlurayContext *bd = h->priv_data;
++    BLURAY_TITLE_INFO *info = bd_get_playlist_info(bd->bd, bd->playlist, bd->angle);
++
++    if (!info)
++        return;
++    for (uint32_t i = 0; i < info->chapter_count; i++)
++        av_log(h, AV_LOG_INFO, "chapter start %"PRIu64"\n", info->chapters[i].start);
++    if (info->clip_count > 0) {
++        log_stream_languages(h, info->clips[0].audio_streams, info->clips[0].audio_stream_count);
++        log_stream_languages(h, info->clips[0].pg_streams, info->clips[0].pg_stream_count);
++    }
++    bd_free_title_info(info);
++}
++
+ static int bluray_open(URLContext *h, const char *path, int flags)
+ {
+     BlurayContext *bd = h->priv_data;
+@@ -178,6 +201,8 @@
+         bd_select_angle(bd->bd, bd->angle);
+     }
+ 
++    log_playlist_details(h);
++
+     /* select chapter */
+     if (bd->chapter > 1) {
+         bd_seek_chapter(bd->bd, bd->chapter - 1);

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using WinConvert.Core.Discs;
 
 namespace WinConvert.Core;
 
@@ -7,7 +8,10 @@ public sealed class ConversionException(string message) : Exception(message);
 
 public sealed class AudioConverter(string ffmpegPath)
 {
+    private const double RipShare = 0.85;
     private static readonly HashSet<Process> Running = [];
+
+    public Func<string, ICdDrive> OpenCd { get; init; } = path => new CdDrive(path);
 
     public static void KillAll()
     {
@@ -21,9 +25,41 @@ public sealed class AudioConverter(string ffmpegPath)
         }
     }
 
-    public async Task ConvertAsync(
+    public async Task<string?> ConvertAsync(
         string input, string output, MediaInfo info, ConversionOptions options,
         IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        if (info.Disc is not { Kind: DiscKind.AudioCd } disc)
+        {
+            using var access = await DiscAccess.EnterAsync(info.Disc, ct).ConfigureAwait(false);
+            DiscAccess.EnsureSameDisc(info.Disc);
+            await EncodeAsync(input, output, info, options, progress, ct).ConfigureAwait(false);
+            return null;
+        }
+
+        var wav = Path.Combine(Path.GetTempPath(), $"winconvert-{Guid.NewGuid():N}.wav");
+        try
+        {
+            var ripping = progress is null ? null : new Scaled(progress, 0, RipShare);
+            var encoding = progress is null ? null : new Scaled(progress, RipShare, 1 - RipShare);
+            var badSectors = await CdRipper.RipAsync(OpenCd, disc, wav, ripping, ct).ConfigureAwait(false);
+            await EncodeAsync(wav, output, info with { Disc = null }, options, encoding, ct, info.Tags).ConfigureAwait(false);
+            return CdRipper.DescribeDamage(badSectors);
+        }
+        finally
+        {
+            try { if (File.Exists(wav)) File.Delete(wav); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private sealed class Scaled(IProgress<double> inner, double start, double share) : IProgress<double>
+    {
+        public void Report(double value) => inner.Report(start + value * share);
+    }
+
+    private async Task EncodeAsync(
+        string input, string output, MediaInfo info, ConversionOptions options, IProgress<double>? progress, CancellationToken ct,
+        IReadOnlyDictionary<string, string>? tags = null)
     {
         var dir = Path.GetDirectoryName(output)!;
         Directory.CreateDirectory(dir);
@@ -36,7 +72,7 @@ public sealed class AudioConverter(string ffmpegPath)
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (var a in FfmpegCommandBuilder.Build(input, temp, info, options))
+        foreach (var a in FfmpegCommandBuilder.Build(input, temp, info, options, tags))
             psi.ArgumentList.Add(a);
 
         var errors = new Queue<string>();

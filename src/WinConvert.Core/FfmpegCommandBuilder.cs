@@ -15,7 +15,8 @@ public sealed record ConversionOptions
 
 public static class FfmpegCommandBuilder
 {
-    public static List<string> Build(string input, string output, MediaInfo info, ConversionOptions o)
+    public static List<string> Build(
+        string input, string output, MediaInfo info, ConversionOptions o, IReadOnlyDictionary<string, string>? extraTags = null)
     {
         if (info.AudioStreamIndex is not int audioIndex)
             throw new InvalidDataException("The file has no audio stream.");
@@ -27,14 +28,16 @@ public static class FfmpegCommandBuilder
         var args = new List<string>
         {
             "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats",
-            "-i", input,
-            "-map", $"0:{audioIndex}",
         };
+        args.AddRange(info.InputArguments(input));
+        args.AddRange(["-map", $"0:{audioIndex}"]);
 
         if (o.KeepCoverArt && f.SupportsCoverArt && info.CoverStreamIndex is int cover)
             args.AddRange(["-map", $"0:{cover}", "-c:v", "copy", "-disposition:v:0", "attached_pic"]);
 
         args.AddRange(["-map_metadata", o.KeepMetadata ? "0" : "-1"]);
+        if (o.KeepMetadata && extraTags is not null)
+            foreach (var (key, value) in extraTags) args.AddRange(["-metadata", $"{key}={value}"]);
         var rate = ResolveSampleRate(f, o.SampleRate, info.SampleRate, forceExplicit: o.Normalize);
         var ch = ResolveChannels(f, o.Channels, info.Channels);
 
