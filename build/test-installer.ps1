@@ -108,6 +108,7 @@ Write-Host "Updating to $Version in the app"
 $env:RESPIN_UPDATES = (Resolve-Path $Dist).Path
 $first = Start-Process $exe -PassThru
 $button = Find-Control 'Update now' { $first }
+Start-Sleep 3
 Save-Screen 'update-available'
 Invoke-Control $button
 Wait-Until "version $Version" 180 { (Get-InstalledVersion) -eq $Version } | Out-Null

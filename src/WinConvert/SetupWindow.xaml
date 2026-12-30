@@ -40,10 +40,9 @@
 
             <StackPanel x:Name="OptionsPanel" Spacing="4">
                 <Border Style="{StaticResource Card}">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                        <TextBlock Text="Folder" Style="{StaticResource CardText}" />
-                        <TextBox x:Name="FolderBox" Grid.Column="1" AutomationProperties.Name="Folder" IsSpellCheckEnabled="False" VerticalAlignment="Center" />
-                        <Button x:Name="BrowseButton" Grid.Column="2" Content="Browse…" Click="Browse_Click" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <TextBox x:Name="FolderBox" Header="Folder" AutomationProperties.Name="Folder" IsSpellCheckEnabled="False" />
+                        <Button x:Name="BrowseButton" Grid.Column="1" Content="Browse…" VerticalAlignment="Bottom" Click="Browse_Click" />
                     </Grid>
                 </Border>
                 <Border Style="{StaticResource Card}">
