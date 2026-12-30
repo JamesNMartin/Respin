@@ -153,7 +153,7 @@ it doesn't show these settings.
 | `src/WinConvert.Core` | Audio formats, video engine (`Video/`: encoders, command builder, presets), disc reading (`Discs/`), NAS uploads (`Nas/`), probing, naming, presets |
 | `src/WinConvert.Cli` | `winconvert-cli.exe` |
 | `src/WinConvert` | WinUI 3 app (MVVM with CommunityToolkit.Mvvm) |
+| `build/package.ps1`, `build/test-installer.ps1` | Setup program and update packages, and their test |
 | `tests/WinConvert.Core.Tests` | xUnit tests against real FFmpeg, including the CLI |
 | `build/ffmpeg` | Docker build of the bundled FFmpeg |
-| `build/package.ps1`, `build/test-installer.ps1` | Setup program and update packages, and their test |
-| `.github/workflows` | Build, tests and releases |
+| `.github/workflows` | Release build |
