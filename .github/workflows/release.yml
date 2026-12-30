@@ -88,11 +88,11 @@ jobs:
         run: |
           mkdir -p dist
           cd build/ffmpeg/out/sources
-          zip -q -r "$GITHUB_WORKSPACE/dist/WinConvert-${{ steps.version.outputs.version }}-ffmpeg-sources.zip" .
+          zip -q -r "$GITHUB_WORKSPACE/dist/Respin-${{ steps.version.outputs.version }}-ffmpeg-sources.zip" .
 
       - uses: actions/upload-artifact@v5
         with:
-          name: WinConvert-${{ steps.version.outputs.version }}-ffmpeg-sources
+          name: Respin-${{ steps.version.outputs.version }}-ffmpeg-sources
           path: dist/*.zip
           if-no-files-found: error
           compression-level: 0
@@ -138,7 +138,7 @@ jobs:
       - name: Test
         if: matrix.test
         env:
-          WINCONVERT_TEST_FFMPEG: ${{ github.workspace }}\build\ffmpeg\out\win-x64
+          RESPIN_TEST_FFMPEG: ${{ github.workspace }}\build\ffmpeg\out\win-x64
         run: dotnet test tests/WinConvert.Core.Tests -c Release --logger "console;verbosity=minimal"
 
       - name: Publish
@@ -146,13 +146,13 @@ jobs:
           dotnet publish src/WinConvert/WinConvert.csproj
           -c Release -r ${{ matrix.rid }} -p:Platform=${{ matrix.arch }} --self-contained
           -p:Version=${{ env.VERSION }}
-          -o publish/WinConvert
+          -o publish/Respin
 
       - name: Check the package
         shell: pwsh
         run: |
-          foreach ($f in 'WinConvert.exe', 'winconvert-cli.exe', 'ffmpeg\ffmpeg.exe', 'ffmpeg\ffprobe.exe', 'ffmpeg\licenses') {
-            if (-not (Test-Path "publish/WinConvert/$f")) { throw "The published app is missing $f" }
+          foreach ($f in 'Respin.exe', 'respin-cli.exe', 'ffmpeg\ffmpeg.exe', 'ffmpeg\ffprobe.exe', 'ffmpeg\licenses') {
+            if (-not (Test-Path "publish/Respin/$f")) { throw "The published app is missing $f" }
           }
 
       - name: Package
@@ -177,7 +177,7 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: WinConvert-${{ env.VERSION }}-${{ matrix.rid }}
+          name: Respin-${{ env.VERSION }}-${{ matrix.rid }}
           path: dist/*
           if-no-files-found: error
           compression-level: 0
@@ -194,7 +194,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v5
         with:
-          pattern: WinConvert-*
+          pattern: Respin-*
           path: dist
           merge-multiple: true
 
@@ -205,7 +205,7 @@ jobs:
           (cd dist && sha256sum -- *) > SHA256SUMS.txt
           mv SHA256SUMS.txt dist/
           cat > notes.md <<'END'
-          **Setup** installs WinConvert for your account, without administrator rights. **Portable** runs from any folder. Both can update themselves from here.
+          **Setup** installs Respin for your account, without administrator rights. **Portable** runs from any folder. Both can update themselves from here.
           Take x64 for most PCs and arm64 for ARM PCs, such as Snapdragon laptops.
 
           The files aren't signed, so Windows may warn about them. `SHA256SUMS.txt` has their checksums. The `.nupkg` and `.json` files are for the updater, and `ffmpeg-sources` is the source code of the built-in FFmpeg.
@@ -215,7 +215,7 @@ jobs:
           gh release create "v$VERSION" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "WinConvert $VERSION" \
+            --title "Respin $VERSION" \
             --notes-file notes.md \
             --generate-notes \
             "${prerelease[@]}"

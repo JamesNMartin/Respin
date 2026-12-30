@@ -29,11 +29,11 @@ internal static class NasCommand
         new("quiet"),
     ];
 
-    public static NasStore Store => new(Environment.GetEnvironmentVariable("WINCONVERT_NAS"));
+    public static NasStore Store => new(Environment.GetEnvironmentVariable("RESPIN_NAS"));
     public static INasSecrets Secrets { get; } = new WindowsNasSecrets();
 
     public static NasConnection Find(string name) => Store.Find(name)
-        ?? throw new UsageException($"No NAS connection named \"{name}\". Run \"winconvert-cli nas\" to list them.");
+        ?? throw new UsageException($"No NAS connection named \"{name}\". Run \"respin-cli nas\" to list them.");
 
     public static async Task<int> RunAsync(ParsedArgs a)
     {
@@ -45,7 +45,7 @@ internal static class NasCommand
         }
         if (action is not ("add" or "test" or "remove" or "send"))
             throw new UsageException($"Unknown NAS action \"{action}\". Use list, add, test, remove or send.");
-        if (a.Positionals.Count < 2) throw new UsageException($"Give the connection's name, as in: winconvert-cli nas {action} \"My NAS\"");
+        if (a.Positionals.Count < 2) throw new UsageException($"Give the connection's name, as in: respin-cli nas {action} \"My NAS\"");
         if (action != "send") a.MaxPositionals(2);
         var name = a.Positionals[1];
         try
@@ -61,7 +61,7 @@ internal static class NasCommand
         catch (NasException ex)
         {
             if (a.Has("json")) Program.WriteJson(new { Name = name, Ok = false, Error = ex.Message, Fingerprint = (ex as NasHostKeyException)?.Fingerprint });
-            else Console.Error.WriteLine($"winconvert-cli: {ex.Message}");
+            else Console.Error.WriteLine($"respin-cli: {ex.Message}");
             return ExitCodes.SomeFailed;
         }
     }
@@ -74,7 +74,7 @@ internal static class NasCommand
             Program.WriteJson(all.Select(Describe));
             return ExitCodes.Ok;
         }
-        if (all.Count == 0) Console.WriteLine("No NAS connections yet. Add one in WinConvert, or see \"winconvert-cli help nas\".");
+        if (all.Count == 0) Console.WriteLine("No NAS connections yet. Add one in Respin, or see \"respin-cli help nas\".");
         foreach (var c in all)
             Console.WriteLine($"{c.Name}: {NasUploader.Display(c, c.Folder).TrimEnd('\\', '/')}{(c.UserName.Length > 0 ? $" as {c.UserName}" : "")}{(c.Protocol == NasProtocol.Ftp ? " (not secure)" : "")}");
         return ExitCodes.Ok;

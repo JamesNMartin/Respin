@@ -2,8 +2,8 @@ param([switch]$Clean)
 $ErrorActionPreference = 'Stop'
 
 $root = $PSScriptRoot
-$image = 'winconvert-ffmpeg-build'
-$workVolume = 'winconvert-ffmpeg-work'
+$image = 'respin-ffmpeg-build'
+$workVolume = 'respin-ffmpeg-work'
 
 New-Item -ItemType Directory -Force "$root/.cache", "$root/out" | Out-Null
 if ($Clean) { docker volume rm -f $workVolume | Out-Null }

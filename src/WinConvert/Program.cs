@@ -10,7 +10,7 @@ namespace WinConvert;
 
 public static partial class Program
 {
-    private const string InstanceKey = "WinConvert.Main";
+    private const string InstanceKey = "Respin.Main";
 
     [STAThread]
     private static int Main(string[] args)

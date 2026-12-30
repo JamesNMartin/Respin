@@ -175,7 +175,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         e.AcceptedOperation = DataPackageOperation.Copy;
-        e.DragUIOverride.Caption = "Add to WinConvert";
+        e.DragUIOverride.Caption = "Add to Respin";
         e.DragUIOverride.IsGlyphVisible = true;
         DropOverlay.Visibility = Visibility.Visible;
     }
@@ -350,7 +350,7 @@ public sealed partial class MainWindow : Window
         var note = new TextBlock
         {
             Text = "Saves the format, quality, sample rate, channels, loudness, tag and album art choices, and the file name pattern. " +
-                   "Use it from the command line with: winconvert-cli convert … -p \"name\"",
+                   "Use it from the command line with: respin-cli convert … -p \"name\"",
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
             Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],

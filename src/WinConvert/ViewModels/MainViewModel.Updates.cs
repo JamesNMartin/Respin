@@ -65,8 +65,8 @@ public sealed partial class MainViewModel
             if (_update?.TargetFullRelease.Version != found.TargetFullRelease.Version) _updateDownloaded = false;
             _update = found;
             var version = found.TargetFullRelease.Version;
-            UpdateTitle = $"WinConvert {version} is available";
-            UpdateMessage = "Updating restarts WinConvert and clears the list of files. Your settings and presets stay.";
+            UpdateTitle = $"Respin {version} is available";
+            UpdateMessage = "Updating restarts Respin and clears the list of files. Your settings and presets stay.";
             UpdateButtonText = _updateDownloaded ? "Restart to update" : "Update now";
             UpdateStatus = $"Version {version} is available.";
             IsUpdateAvailable = true;

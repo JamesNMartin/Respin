@@ -1,5 +1,5 @@
 # Installs an older version, updates it through the app's own "Update now" button to the packages in dist/, and uninstalls
-# it. Meant for a throwaway Windows machine such as a GitHub runner: it installs WinConvert for the current user.
+# it. Meant for a throwaway Windows machine such as a GitHub runner: it installs Respin for the current user.
 param(
     [Parameter(Mandatory)][ValidateSet('win-x64', 'win-arm64')][string]$Runtime,
     [Parameter(Mandatory)][string]$Version,
@@ -9,11 +9,11 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 
-$root = "$env:LOCALAPPDATA\JamesNMartin.WinConvert"
-$exe = "$root\current\WinConvert.exe"
-$settings = "$env:LOCALAPPDATA\WinConvert"
-$menu = 'HKCU:\Software\Classes\SystemFileAssociations\audio\shell\WinConvert.Convert'
-if (Test-Path $root) { throw "WinConvert is already installed in $root." }
+$root = "$env:LOCALAPPDATA\JamesNMartin.Respin"
+$exe = "$root\current\Respin.exe"
+$settings = "$env:LOCALAPPDATA\Respin"
+$menu = 'HKCU:\Software\Classes\SystemFileAssociations\audio\shell\Respin.Convert'
+if (Test-Path $root) { throw "Respin is already installed in $root." }
 New-Item -ItemType Directory -Force $Screenshots | Out-Null
 
 function Wait-Until([string]$What, [int]$Seconds, [scriptblock]$Test) {
@@ -38,7 +38,7 @@ function Save-Screen([string]$Name) {
     } catch { Write-Warning "No screenshot: $_" }
 }
 
-function Get-App { Get-Process WinConvert -ErrorAction Ignore | Where-Object Path -eq $exe }
+function Get-App { Get-Process Respin -ErrorAction Ignore | Where-Object Path -eq $exe }
 
 function Get-InstalledVersion {
     $file = "$root\current\sq.version"
@@ -51,12 +51,12 @@ $oldDir = "$PSScriptRoot/../artifacts/old"
 $arch = $Runtime -replace '^win-'
 
 Write-Host "Installing $old"
-$setup = Start-Process "$oldDir/WinConvert-$old-$arch-Setup.exe" '--silent' -PassThru -Wait
+$setup = Start-Process "$oldDir/Respin-$old-$arch-Setup.exe" '--silent' -PassThru -Wait
 if ($setup.ExitCode) { throw "Setup ended with $($setup.ExitCode)." }
 if ((Get-InstalledVersion) -ne $old) { throw "Expected version $old, found '$(Get-InstalledVersion)'." }
-$shortcut = "$([Environment]::GetFolderPath('Programs'))\WinConvert.lnk"
+$shortcut = "$([Environment]::GetFolderPath('Programs'))\Respin.lnk"
 if (-not (Test-Path $shortcut)) { throw 'Setup made no Start menu shortcut.' }
-& "$root\current\winconvert-cli.exe" formats | Out-Null
+& "$root\current\respin-cli.exe" formats | Out-Null
 if ($LASTEXITCODE) { throw 'The installed command line does not start.' }
 Get-App | Stop-Process -Force
 
@@ -65,7 +65,7 @@ Set-Content "$settings\keep.txt" 'updating and uninstalling must not touch this 
 New-Item "$menu\command" -Force -Value "`"$exe`" `"%1`"" | Out-Null
 
 Write-Host "Updating to $Version"
-$env:WINCONVERT_UPDATES = (Resolve-Path $Dist).Path
+$env:RESPIN_UPDATES = (Resolve-Path $Dist).Path
 $first = Start-Process $exe -PassThru
 $button = Wait-Until 'the update button' 90 {
     $window = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst('Children',

@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory)][ValidateSet('win-x64', 'win-arm64')][string]$Runtime,
     [Parameter(Mandatory)][string]$Version,
-    [string]$AppDir = "$PSScriptRoot/../publish/WinConvert",
+    [string]$AppDir = "$PSScriptRoot/../publish/Respin",
     [string]$OutDir = "$PSScriptRoot/../dist",
     # A repository URL. The release there is used to make a small update package holding only what changed since.
     [string]$PreviousReleases
@@ -27,12 +27,12 @@ if ($PreviousReleases) {
     if ($LASTEXITCODE) { Write-Warning 'No earlier release could be downloaded, so this one gets only the full update package.' }
 }
 
-# The id names the install folder in %LOCALAPPDATA%. It must never become plain "WinConvert": that folder holds the
+# The id names the install folder in %LOCALAPPDATA%. It must never become plain "Respin": that folder holds the
 # user's settings, and uninstalling removes the whole install folder.
-$id = 'JamesNMartin.WinConvert'
+$id = 'JamesNMartin.Respin'
 $package = @(
-    'pack', '--packId', $id, '--packVersion', $Version, '--packDir', $AppDir, '--mainExe', 'WinConvert.exe'
-    '--packTitle', 'WinConvert', '--packAuthors', 'James Martin', '--icon', "$PSScriptRoot/../src/WinConvert/Assets/WinConvert.ico"
+    'pack', '--packId', $id, '--packVersion', $Version, '--packDir', $AppDir, '--mainExe', 'Respin.exe'
+    '--packTitle', 'Respin', '--packAuthors', 'James Martin', '--icon', "$PSScriptRoot/../src/WinConvert/Assets/WinConvert.ico"
     '--runtime', $Runtime, '--channel', $Runtime, '--shortcuts', 'StartMenuRoot', '-o', $work
 )
 if ($IsLinux) { $package = @('[win]') + $package }
@@ -40,8 +40,8 @@ if ($IsLinux) { $package = @('[win]') + $package }
 if ($LASTEXITCODE) { throw 'Packaging failed.' }
 
 $arch = $Runtime -replace '^win-'
-Copy-Item "$work/$id-$Runtime-Setup.exe" "$OutDir/WinConvert-$Version-$arch-Setup.exe"
-Copy-Item "$work/$id-$Runtime-Portable.zip" "$OutDir/WinConvert-$Version-$arch-Portable.zip"
+Copy-Item "$work/$id-$Runtime-Setup.exe" "$OutDir/Respin-$Version-$arch-Setup.exe"
+Copy-Item "$work/$id-$Runtime-Portable.zip" "$OutDir/Respin-$Version-$arch-Portable.zip"
 
 # The list also names the downloaded earlier package, which isn't part of this release.
 $list = Get-Content "$work/releases.$Runtime.json" -Raw | ConvertFrom-Json

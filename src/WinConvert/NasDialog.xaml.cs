@@ -209,7 +209,7 @@ public sealed partial class NasDialog : ContentDialog
                 Finish(nas);
                 return;
             }
-            var details = result.CreatedFolder ? $"Created the folder {NasUploader.Display(nas, nas.Folder)}." : "WinConvert can save files there.";
+            var details = result.CreatedFolder ? $"Created the folder {NasUploader.Display(nas, nas.Folder)}." : "Respin can save files there.";
             ShowResult(InfoBarSeverity.Success, "It works", result.Note is null ? details : $"{details} {result.Note}");
             return;
         }
@@ -221,7 +221,7 @@ public sealed partial class NasDialog : ContentDialog
                 ShowResult(InfoBarSeverity.Error, "This may not be your NAS", $"{key.Message}\n\nIts new key: {key.Fingerprint}", "Trust the new key");
             else
                 ShowResult(InfoBarSeverity.Warning, "Is this your NAS?",
-                    $"{nas.Host} identifies itself with this key:\n{key.Fingerprint}\n\nWinConvert will remember it and warn you if it ever changes.", "Yes, it's my NAS");
+                    $"{nas.Host} identifies itself with this key:\n{key.Fingerprint}\n\nRespin will remember it and warn you if it ever changes.", "Yes, it's my NAS");
             return;
         }
         if (save)

@@ -85,14 +85,20 @@ public static class AppDataFolder
     private static string Prepare()
     {
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var folder = System.IO.Path.Combine(local, "WinConvert");
-        var legacy = System.IO.Path.Combine(local, "WinAudio");
+        return Prepare(local);
+    }
+
+    /// <summary>Copies the settings from the names the app had before, the newest first.</summary>
+    public static string Prepare(string local)
+    {
+        var folder = System.IO.Path.Combine(local, "Respin");
+        var legacy = new[] { "WinConvert", "WinAudio" }.Select(n => System.IO.Path.Combine(local, n)).FirstOrDefault(Directory.Exists);
         try
         {
-            if (!Directory.Exists(folder) && Directory.Exists(legacy))
+            if (!Directory.Exists(folder) && legacy is not null)
             {
                 Directory.CreateDirectory(folder);
-                foreach (var name in new[] { "settings.json", "presets.json" })
+                foreach (var name in new[] { "settings.json", "presets.json", "nas.json" })
                 {
                     var from = System.IO.Path.Combine(legacy, name);
                     if (File.Exists(from)) File.Copy(from, System.IO.Path.Combine(folder, name));

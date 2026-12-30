@@ -1,4 +1,4 @@
-WinConvert includes these open-source .NET libraries. The licenses of FFmpeg and its libraries are in ffmpeg\licenses.
+Respin includes these open-source .NET libraries. The licenses of FFmpeg and its libraries are in ffmpeg\licenses.
 
 ================================================================================
 SSH.NET

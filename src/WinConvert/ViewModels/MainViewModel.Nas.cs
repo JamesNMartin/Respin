@@ -7,7 +7,7 @@ namespace WinConvert.ViewModels;
 
 public sealed partial class MainViewModel
 {
-    private readonly NasStore _nasStore = new(Environment.GetEnvironmentVariable("WINCONVERT_NAS"));
+    private readonly NasStore _nasStore = new(Environment.GetEnvironmentVariable("RESPIN_NAS"));
     private readonly INasSecrets _nasSecrets = new WindowsNasSecrets();
     private NasRun? _nasRun;
 

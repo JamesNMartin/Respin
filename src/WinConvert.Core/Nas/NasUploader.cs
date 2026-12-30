@@ -66,7 +66,7 @@ public sealed class NasUploader : IAsyncDisposable
         var created = !await session.FolderExistsAsync(Connection.Folder, ct);
         await EnsureFolderAsync(session, Connection.Folder, ct);
         var probe = NasOrganizer.Combine(Connection.Folder, TempName());
-        using var content = new MemoryStream("WinConvert"u8.ToArray());
+        using var content = new MemoryStream("Respin"u8.ToArray());
         try
         {
             await session.UploadAsync(content, probe, _ => { }, ct);
@@ -344,7 +344,7 @@ public sealed class NasUploader : IAsyncDisposable
         catch (Exception) { }
     }
 
-    private static string TempName() => $".winconvert-{Guid.NewGuid():N}.part";
+    private static string TempName() => $".respin-{Guid.NewGuid():N}.part";
 
     public async ValueTask DisposeAsync()
     {

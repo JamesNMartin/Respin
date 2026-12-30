@@ -11,11 +11,11 @@ public sealed class DiscFixture : IDisposable
 {
     public FfmpegLocator.FfmpegPaths Paths { get; }
     public bool HasOwnFfmpeg { get; }
-    public string Dir { get; } = Path.Combine(Path.GetTempPath(), "WinConvertDiscs", Guid.NewGuid().ToString("N"), "disc's [tëst], folder");
+    public string Dir { get; } = Path.Combine(Path.GetTempPath(), "RespinDiscs", Guid.NewGuid().ToString("N"), "disc's [tëst], folder");
 
     public DiscFixture()
     {
-        var underTest = Environment.GetEnvironmentVariable("WINCONVERT_TEST_FFMPEG");
+        var underTest = Environment.GetEnvironmentVariable("RESPIN_TEST_FFMPEG");
         HasOwnFfmpeg = !string.IsNullOrWhiteSpace(underTest);
         Paths = FfmpegLocator.Find(HasOwnFfmpeg ? underTest : null, includeAppFolder: false) ?? throw new InvalidOperationException("FFmpeg not found.");
         ZipFile.ExtractToDirectory(Path.Combine(AppContext.BaseDirectory, "Discs", "discs.zip"), Dir);
@@ -250,17 +250,17 @@ public sealed class MovieDiscTests(DiscFixture fx) : IClassFixture<DiscFixture>
 
     private (int Exit, string Out, string Err) Cli(params string[] args)
     {
-        var psi = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "winconvert-cli.exe"))
+        var psi = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "respin-cli.exe"))
         {
             RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
             WorkingDirectory = fx.Dir, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
         };
-        psi.Environment["WINCONVERT_FFMPEG"] = Path.GetDirectoryName(fx.Paths.Ffmpeg);
+        psi.Environment["RESPIN_FFMPEG"] = Path.GetDirectoryName(fx.Paths.Ffmpeg);
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEndAsync();
-        Assert.True(p.WaitForExit(120_000), "winconvert-cli timed out");
+        Assert.True(p.WaitForExit(120_000), "respin-cli timed out");
         return (p.ExitCode, stdout.Result, stderr.Result);
     }
 

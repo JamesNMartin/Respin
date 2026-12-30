@@ -49,9 +49,9 @@ internal sealed class SftpNasSession : INasSession
             {
                 var changed = !string.IsNullOrEmpty(connection.HostKey);
                 throw new NasHostKeyException(seen, changed, changed
-                    ? $"{connection.Host} identified itself with a different key than last time, so WinConvert didn't sign in. " +
+                    ? $"{connection.Host} identified itself with a different key than last time, so Respin didn't sign in. " +
                       "This happens after a NAS is reinstalled or replaced, but it can also mean another device is posing as it."
-                    : $"{connection.Host} hasn't been confirmed yet. Open this connection in WinConvert and test it.");
+                    : $"{connection.Host} hasn't been confirmed yet. Open this connection in Respin and test it.");
             }
             throw Translate(connection, "", ex);
         }
@@ -156,7 +156,7 @@ internal sealed class SftpNasSession : INasSession
         SshAuthenticationException => NasSession.SignInFailed(connection, ex),
         SftpPathNotFoundException => new NasException($"\"{path}\" doesn't exist on {connection.Host}.", inner: ex),
         SshConnectionException { DisconnectReason: Renci.SshNet.Messages.Transport.DisconnectReason.KeyExchangeFailed } =>
-            new NasException($"{connection.Host} doesn't support any of the encryption methods WinConvert can use.", inner: ex),
+            new NasException($"{connection.Host} doesn't support any of the encryption methods Respin can use.", inner: ex),
         SshConnectionException or SshOperationTimeoutException or SocketException or ObjectDisposedException => NasSession.Lost(connection, ex),
         SftpException when ex.Message.Contains("space", StringComparison.OrdinalIgnoreCase) => NasSession.Full(connection, ex),
         SftpException => new NasException($"{connection.Host} couldn't save \"{path}\" ({ex.Message.TrimEnd('.')}). It may be out of space.", inner: ex),

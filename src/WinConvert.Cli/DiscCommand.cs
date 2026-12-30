@@ -29,7 +29,7 @@ internal static class DiscCommand
         catch (DiscException ex)
         {
             if (json) Program.WriteJson(new { Path = path, Error = ex.Message });
-            else Console.Error.WriteLine($"winconvert-cli: {ex.Message}");
+            else Console.Error.WriteLine($"respin-cli: {ex.Message}");
             return ExitCodes.SomeFailed;
         }
         if (json)
@@ -68,7 +68,7 @@ internal static class DiscCommand
         }
         if (numbers.Count == 0) throw new UsageException("--titles needs at least one number.");
         return numbers.Distinct().Select(n => disc.Titles.FirstOrDefault(t => t.Number == n)
-            ?? throw new UsageException($"This {disc.KindName} has no title {n}. Run \"winconvert-cli disc\" with its path to list them.")).ToList();
+            ?? throw new UsageException($"This {disc.KindName} has no title {n}. Run \"respin-cli disc\" with its path to list them.")).ToList();
     }
 
     private static bool Number(string text, out int value) =>

@@ -192,7 +192,7 @@ public sealed partial class VideoSettingsViewModel : ObservableObject
             var gpus = VideoCatalog.Encoders.Where(e => e.IsHardware && _working.Contains(e.FfmpegName))
                 .GroupBy(e => e.Vendor).Select(g => $"{g.First().Name}: {string.Join(", ", g.Select(e => VideoCatalog.CodecName(e.Codec).Split(' ')[0]))}")
                 .ToList();
-            return gpus.Count == 0 ? "No GPU video encoder found; WinConvert uses the CPU." : "GPU encoding: " + string.Join(" · ", gpus) + ".";
+            return gpus.Count == 0 ? "No GPU video encoder found; Respin uses the CPU." : "GPU encoding: " + string.Join(" · ", gpus) + ".";
         }
     }
 

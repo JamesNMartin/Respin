@@ -4,6 +4,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>1.0.0</Version>
-    <Product>WinConvert</Product>
+    <Product>Respin</Product>
+    <!-- Where the app looks for updates. On GitHub Actions it is the repository that builds it, under its current name. -->
+    <RepositoryUrl>https://github.com/JamesNMartin/WinConvert</RepositoryUrl>
+    <RepositoryUrl Condition="'$(GITHUB_REPOSITORY)' != ''">$(GITHUB_SERVER_URL)/$(GITHUB_REPOSITORY)</RepositoryUrl>
   </PropertyGroup>
 </Project>
