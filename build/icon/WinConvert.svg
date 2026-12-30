@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Master drawing, used at 40 px and up. A play button (video) turning into sound bars (audio). -->
+  <defs>
+    <linearGradient id="solid" gradientUnits="userSpaceOnUse" x1="11" y1="15.36" x2="98" y2="240.64">
+      <stop stop-color="#27B9EE"/>
+      <stop offset="1" stop-color="#0A5FC4"/>
+    </linearGradient>
+    <linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="98" y1="0" x2="243.2" y2="0">
+      <stop stop-color="#1C93DE" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#1C93DE" stop-opacity=".28"/>
+    </linearGradient>
+    <linearGradient id="sound" gradientUnits="userSpaceOnUse" x1="0" y1="56.32" x2="0" y2="199.68">
+      <stop stop-color="#FFC23D"/>
+      <stop offset="1" stop-color="#FB8A0A"/>
+    </linearGradient>
+    <clipPath id="left"><path d="M0 0H98V256H0Z"/></clipPath>
+    <clipPath id="right"><path d="M98 0H256V256H98Z"/></clipPath>
+  </defs>
+  <path fill="url(#glass)" clip-path="url(#right)" d="M11.0 36.5A28 28 0 0 1 51.6 11.5L232.6 103.0A28 28 0 0 1 232.6 153.0L51.6 244.5A28 28 0 0 1 11.0 219.5Z"/>
+  <path fill="url(#solid)" clip-path="url(#left)" d="M11.0 36.5A28 28 0 0 1 51.6 11.5L232.6 103.0A28 28 0 0 1 232.6 153.0L51.6 244.5A28 28 0 0 1 11.0 219.5Z"/>
+  <g fill="url(#sound)">
+    <rect x="116" y="58" width="28" height="140" rx="14"/>
+    <rect x="160" y="80" width="28" height="96" rx="14"/>
+    <rect x="204" y="103" width="28" height="50" rx="14"/>
+  </g>
+</svg>

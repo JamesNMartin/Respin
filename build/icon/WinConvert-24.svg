@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Redrawn on the 24 px grid so the bars stay sharp. -->
+  <defs>
+    <linearGradient id="solid" gradientUnits="userSpaceOnUse" x1="1" y1="1.44" x2="9" y2="22.56">
+      <stop stop-color="#27B9EE"/>
+      <stop offset="1" stop-color="#0A5FC4"/>
+    </linearGradient>
+    <linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="9" y1="0" x2="22.8" y2="0">
+      <stop stop-color="#1C93DE" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#1C93DE" stop-opacity=".28"/>
+    </linearGradient>
+    <linearGradient id="sound" gradientUnits="userSpaceOnUse" x1="0" y1="5.28" x2="0" y2="18.72">
+      <stop stop-color="#FFC23D"/>
+      <stop offset="1" stop-color="#FB8A0A"/>
+    </linearGradient>
+    <clipPath id="left"><path d="M0 0H9V24H0Z"/></clipPath>
+    <clipPath id="right"><path d="M9 0H24V24H9Z"/></clipPath>
+  </defs>
+  <path fill="url(#glass)" clip-path="url(#right)" d="M1.0 3.5A2.2 2.2 0 0 1 4.2 1.5L21.9 10.0A2.2 2.2 0 0 1 21.9 14.0L4.2 22.5A2.2 2.2 0 0 1 1.0 20.5Z"/>
+  <path fill="url(#solid)" clip-path="url(#left)" d="M1.0 3.5A2.2 2.2 0 0 1 4.2 1.5L21.9 10.0A2.2 2.2 0 0 1 21.9 14.0L4.2 22.5A2.2 2.2 0 0 1 1.0 20.5Z"/>
+  <g fill="url(#sound)">
+    <rect x="11" y="6" width="3" height="12" rx="1.5"/>
+    <rect x="16" y="9" width="3" height="6" rx="1.5"/>
+  </g>
+</svg>
