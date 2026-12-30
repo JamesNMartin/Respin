@@ -43,22 +43,19 @@ jobs:
         run: |
           $base = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           $release = $env:GITHUB_EVENT_NAME -eq 'push' -or [bool]$env:WANTED
-          if ($release) {
-            $tags = @(gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref') -replace '^refs/tags/v'
-            if ($LASTEXITCODE) { throw 'The tags could not be listed.' }
-          }
+          $tags = @(gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref') -replace '^refs/tags/v'
+          if ($LASTEXITCODE) { throw 'The tags could not be listed.' }
           if ($env:WANTED) {
             $v = $env:WANTED.Trim() -replace '^v'
             if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "'$v' is not a version such as 1.2.0." }
             if ($tags -contains $v) { throw "Version $v exists already." }
-          } elseif ($release) {
+          } else {
             # The version in Directory.Build.props, or the one after the newest release when that is as high.
             $next = [version]$base
             $newest = $tags -match '^\d+\.\d+\.\d+$' | ForEach-Object { [version]$_ } | Sort-Object | Select-Object -Last 1
             if ($newest -and $newest -ge $next) { $next = [version]::new($newest.Major, $newest.Minor, $newest.Build + 1) }
-            $v = "$next"
-          } else {
-            $v = "$base-ci.$env:GITHUB_RUN_NUMBER"
+            # Test builds come before the release they lead to, and after the newest one, or they couldn't be packaged.
+            $v = $release ? "$next" : "$next-ci.$env:GITHUB_RUN_NUMBER"
           }
           "version=$v" >> $env:GITHUB_OUTPUT
           "release=$("$release".ToLowerInvariant())" >> $env:GITHUB_OUTPUT

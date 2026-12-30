@@ -27,8 +27,8 @@ if ($PreviousReleases) {
     if ($LASTEXITCODE) { Write-Warning 'No earlier release could be downloaded, so this one gets only the full update package.' }
 }
 
-# The id names the install folder in %LOCALAPPDATA%, and is also in InstallFolder.cs. It must never become plain "Respin": that folder holds the
-# user's settings, and uninstalling removes the whole install folder.
+# The id names the install folder in %LOCALAPPDATA%, and is also in InstallFolder.cs. It must never become plain "Respin":
+# that folder holds the user's settings, and uninstalling removes the whole install folder.
 $id = 'JamesNMartin.Respin'
 $package = @(
     'pack', '--packId', $id, '--packVersion', $Version, '--packDir', $AppDir, '--mainExe', 'Respin.exe'
