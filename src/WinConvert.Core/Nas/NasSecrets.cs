@@ -17,11 +17,14 @@ public sealed class WindowsNasSecrets : INasSecrets
     private const int NotFound = 1168;
     private const int MaxBytes = 2560;
 
-    private static string Target(string id) => $"WinConvert:nas:{id}";
+    private static string Target(string id) => $"Respin:nas:{id}";
+
+    // The app was called WinConvert before; passwords saved then are still found, and removed with the connection.
+    private static string LegacyTarget(string id) => $"WinConvert:nas:{id}";
 
     public string? Read(string id)
     {
-        if (!CredReadW(Target(id), Generic, 0, out var handle)) return null;
+        if (!CredReadW(Target(id), Generic, 0, out var handle) && !CredReadW(LegacyTarget(id), Generic, 0, out handle)) return null;
         try
         {
             var credential = Marshal.PtrToStructure<Credential>(handle);
@@ -65,8 +68,9 @@ public sealed class WindowsNasSecrets : INasSecrets
 
     public void Delete(string id)
     {
-        if (!CredDeleteW(Target(id), Generic, 0) && Marshal.GetLastPInvokeError() is var error and not NotFound)
-            throw new NasException($"Windows couldn't remove the saved password ({new Win32Exception(error).Message.TrimEnd('.')}).");
+        foreach (var target in new[] { Target(id), LegacyTarget(id) })
+            if (!CredDeleteW(target, Generic, 0) && Marshal.GetLastPInvokeError() is var error and not NotFound)
+                throw new NasException($"Windows couldn't remove the saved password ({new Win32Exception(error).Message.TrimEnd('.')}).");
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

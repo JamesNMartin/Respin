@@ -4,7 +4,7 @@ namespace WinConvert.Core.Tests;
 
 public sealed class NamingAndPresetTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WinConvertNaming", Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "RespinNaming", Guid.NewGuid().ToString("N"));
 
     public NamingAndPresetTests() => Directory.CreateDirectory(_dir);
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
@@ -118,6 +118,42 @@ public sealed class NamingAndPresetTests : IDisposable
         Assert.Equal("Ok", Assert.Single(new PresetStore(path).Load()).Name);
         File.WriteAllText(path, "not json");
         Assert.Empty(new PresetStore(path).Load());
+    }
+
+    [Fact]
+    public void Settings_from_earlier_names_are_carried_over_once()
+    {
+        foreach (var name in new[] { "WinAudio", "WinConvert" })
+        {
+            Directory.CreateDirectory(Path.Combine(_dir, name));
+            File.WriteAllText(Path.Combine(_dir, name, "settings.json"), name);
+        }
+        File.WriteAllText(Path.Combine(_dir, "WinConvert", "nas.json"), "nas");
+
+        var folder = AppDataFolder.Prepare(_dir);
+        Assert.Equal(Path.Combine(_dir, "Respin"), folder);
+        Assert.Equal("WinConvert", File.ReadAllText(Path.Combine(folder, "settings.json")));
+        Assert.Equal("nas", File.ReadAllText(Path.Combine(folder, "nas.json")));
+
+        File.WriteAllText(Path.Combine(folder, "settings.json"), "changed");
+        AppDataFolder.Prepare(_dir);
+        Assert.Equal("changed", File.ReadAllText(Path.Combine(folder, "settings.json")));
+    }
+
+    [Fact]
+    public void Nas_passwords_saved_under_the_earlier_name_are_found_and_removed()
+    {
+        var id = "respin-test-" + Guid.NewGuid().ToString("N");
+        using (var save = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmdkey.exe",
+            [$"/generic:WinConvert:nas:{id}", "/user:me", "/pass:secret"]) { CreateNoWindow = true })!)
+            save.WaitForExit();
+
+        var secrets = new WinConvert.Core.Nas.WindowsNasSecrets();
+        Assert.Equal("secret", secrets.Read(id));
+        secrets.Write(id, "me", "newer");
+        Assert.Equal("newer", secrets.Read(id));
+        secrets.Delete(id);
+        Assert.Null(secrets.Read(id));
     }
 
     [Fact]

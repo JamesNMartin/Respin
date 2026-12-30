@@ -4,7 +4,7 @@ namespace WinConvert.Core.Tests;
 
 public sealed class PlanningTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WinConvertPlan", Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "RespinPlan", Guid.NewGuid().ToString("N"));
 
     public PlanningTests() => Directory.CreateDirectory(_dir);
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }

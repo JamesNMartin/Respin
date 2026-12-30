@@ -14,38 +14,38 @@ internal static class Help
     };
 
     private static string Overview => $$"""
-        winconvert-cli {{Program.Version}}: convert audio files from scripts and the command line.
+        respin-cli {{Program.Version}}: convert audio files from scripts and the command line.
 
         Usage:
-          winconvert-cli convert <files or folders>... -f <format> [options]
-          winconvert-cli formats [<format>]      List output formats, or one format's quality settings
-          winconvert-cli probe <files>...        Show a file's codec, sample rate, channels, length and tags
-          winconvert-cli presets                 List your presets and the built-in video presets
-          winconvert-cli encoders                Show which video encoders (CPU, NVIDIA, AMD, Intel) work here
-          winconvert-cli disc [<drive or ISO>]   List your disc drives, or the titles on a CD, DVD or Blu-ray
-          winconvert-cli nas [<action>]          Set up a NAS, and send finished files to it
-          winconvert-cli help <command>          Help for one command
-          winconvert-cli --version
+          respin-cli convert <files or folders>... -f <format> [options]
+          respin-cli formats [<format>]      List output formats, or one format's quality settings
+          respin-cli probe <files>...        Show a file's codec, sample rate, channels, length and tags
+          respin-cli presets                 List your presets and the built-in video presets
+          respin-cli encoders                Show which video encoders (CPU, NVIDIA, AMD, Intel) work here
+          respin-cli disc [<drive or ISO>]   List your disc drives, or the titles on a CD, DVD or Blu-ray
+          respin-cli nas [<action>]          Set up a NAS, and send finished files to it
+          respin-cli help <command>          Help for one command
+          respin-cli --version
 
         Add --json to any command for machine-readable output.
 
         Examples:
-          winconvert-cli convert "D:\Videos" -p "Fast 1080p" -o "D:\Converted"
-          winconvert-cli convert movie.mkv -f mkv --vcodec h265 --rf 20 --audio eng --subs eng
-          winconvert-cli convert clip.mov -f mp4 --target-size 9.5MB --res 720
-          winconvert-cli convert *.wav -f flac
-          winconvert-cli convert E:\ -f flac -o "D:\Music"
-          winconvert-cli convert E:\ --titles 2-5 -p "Fast 480p" -o "D:\Shows"
-          winconvert-cli convert song.flac -f opus -n "{artist} - {title}" --if-exists skip
-          winconvert-cli convert "D:\Rips" -f flac --nas "My NAS" --delete-after-upload
+          respin-cli convert "D:\Videos" -p "Fast 1080p" -o "D:\Converted"
+          respin-cli convert movie.mkv -f mkv --vcodec h265 --rf 20 --audio eng --subs eng
+          respin-cli convert clip.mov -f mp4 --target-size 9.5MB --res 720
+          respin-cli convert *.wav -f flac
+          respin-cli convert E:\ -f flac -o "D:\Music"
+          respin-cli convert E:\ --titles 2-5 -p "Fast 480p" -o "D:\Shows"
+          respin-cli convert song.flac -f opus -n "{artist} - {title}" --if-exists skip
+          respin-cli convert "D:\Rips" -f flac --nas "My NAS" --delete-after-upload
 
         Exit codes: 0 everything converted (or skipped), 1 some files failed or weren't sent, 2 usage error,
         3 audio engine missing, 130 canceled with Ctrl+C.
         """;
 
     private static string Convert => """
-        Usage: winconvert-cli convert <files or folders>... -f <format> [options]
-               winconvert-cli convert <files or folders>... -p <preset> [options]
+        Usage: respin-cli convert <files or folders>... -f <format> [options]
+               respin-cli convert <files or folders>... -p <preset> [options]
 
         Folders are searched for audio and video files, including subfolders. Wildcards such as *.mkv work
         in the file name. Converted files go next to the originals unless you give --output.
@@ -54,9 +54,9 @@ internal static class Help
         Video formats (mp4, mkv, webm, mov) convert videos; audio formats (mp3, flac, m4a…) keep only the sound.
 
         Common options:
-          -f, --format <id>          mp4, mkv, webm, mov, or an audio format ("winconvert-cli formats")
-          -p, --preset <name>        A preset you saved in WinConvert, or a built-in one such as "Fast 1080p"
-                                     ("winconvert-cli presets"). Other options override it.
+          -f, --format <id>          mp4, mkv, webm, mov, or an audio format ("respin-cli formats")
+          -p, --preset <name>        A preset you saved in Respin, or a built-in one such as "Fast 1080p"
+                                     ("respin-cli presets"). Other options override it.
           -o, --output <folder>      Save converted files in this folder
               --keep-structure       With --output, recreate the subfolders of folders you gave
           -t, --titles <which>       For discs: main (the longest; default for DVD and Blu-ray), all (default for
@@ -68,7 +68,7 @@ internal static class Help
               --no-tags              Don't copy tags, title or other details
           -j, --jobs <n>             Files at the same time (audio: processors - 1; video: 1 on CPU, 2 on GPU)
               --recycle-originals    Move each original to the Recycle Bin after it converts
-              --nas <name>           Also send each converted file to this NAS ("winconvert-cli help nas").
+              --nas <name>           Also send each converted file to this NAS ("respin-cli help nas").
                                      --if-exists applies there too
               --delete-after-upload  Delete the converted file from this PC once it's safely on the NAS
               --dry-run              Show what would be converted, and to where, without converting
@@ -88,7 +88,7 @@ internal static class Help
               --res <height>         Largest size: source, 2160, 1440, 1080, 720, 576, 480, 360
               --upscale              Allow making videos bigger
               --upscaler <u>         standard, or rtx for NVIDIA RTX Video Super Resolution (AI) when
-                                     making videos bigger ("winconvert-cli encoders" shows if it's ready)
+                                     making videos bigger ("respin-cli encoders" shows if it's ready)
               --crop <c>             none, auto (remove black bars), or top:bottom:left:right
               --rotate <r>           90, 180, 270, hflip or vflip
               --fps <rate>           Limit the frame rate, e.g. 30; --fps-mode constant makes it fixed
@@ -112,7 +112,7 @@ internal static class Help
 
         Audio formats:
           -a, --audio-only           Keep only the sound of videos (needed for -f webm as audio)
-          -q, --quality <n>          Quality setting number from "winconvert-cli formats <id>"
+          -q, --quality <n>          Quality setting number from "respin-cli formats <id>"
           -r, --rate <hz>            Sample rate, e.g. 44100 or 48k (default: keep)
           -c, --channels <n>         mono, stereo or keep (default: keep)
               --no-cover             Don't copy album art
@@ -122,34 +122,34 @@ internal static class Help
         """;
 
     private static string Formats => """
-        Usage: winconvert-cli formats [<format>] [--json]
+        Usage: respin-cli formats [<format>] [--json]
 
         Without a format, lists every output format and its id. With one, shows its quality settings
         (use their numbers with convert -q), sample rates and channel limits.
         """;
 
     private static string Probe => """
-        Usage: winconvert-cli probe <files>... [--json]
+        Usage: respin-cli probe <files>... [--json]
 
         Shows each file's codec, sample rate, bit depth, channels, length, album art and tags.
         """;
 
     private static string Disc => """
-        Usage: winconvert-cli disc [<drive, ISO file or disc folder>] [--json]
+        Usage: respin-cli disc [<drive, ISO file or disc folder>] [--json]
 
         Without a path, lists your disc drives. With one, lists the titles on a DVD or Blu-ray, or the tracks
-        on an audio CD. Use their numbers with "winconvert-cli convert <disc> --titles 1,3".
+        on an audio CD. Use their numbers with "respin-cli convert <disc> --titles 1,3".
         """;
 
     private static string Nas => """
-        Usage: winconvert-cli nas                          List your NAS connections
-               winconvert-cli nas add <name> --protocol <smb|sftp|ftp> --host <address> [options]
-               winconvert-cli nas test <name>              Connect, and check that files can be saved
-               winconvert-cli nas send <name> <files or folders>...   Send files without converting them
-               winconvert-cli nas remove <name>            Forget a connection and its password
+        Usage: respin-cli nas                          List your NAS connections
+               respin-cli nas add <name> --protocol <smb|sftp|ftp> --host <address> [options]
+               respin-cli nas test <name>              Connect, and check that files can be saved
+               respin-cli nas send <name> <files or folders>...   Send files without converting them
+               respin-cli nas remove <name>            Forget a connection and its password
 
-        Connections are shared with WinConvert. Passwords are kept in Windows Credential Manager.
-        Use one while converting with "winconvert-cli convert ... --nas <name>".
+        Connections are shared with Respin. Passwords are kept in Windows Credential Manager.
+        Use one while converting with "respin-cli convert ... --nas <name>".
 
         Options for add:
               --host <address>       Name or IP address, such as nas.local or 192.168.1.20
@@ -178,8 +178,8 @@ internal static class Help
         """;
 
     private static string PresetsText => """
-        Usage: winconvert-cli presets [--json]
+        Usage: respin-cli presets [--json]
 
-        Lists the presets saved in WinConvert. Use one with "winconvert-cli convert ... -p <name>".
+        Lists the presets saved in Respin. Use one with "respin-cli convert ... -p <name>".
         """;
 }

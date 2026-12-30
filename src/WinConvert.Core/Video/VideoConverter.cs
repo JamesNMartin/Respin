@@ -37,13 +37,13 @@ public sealed partial class VideoConverter(string ffmpegPath)
         string? chaptersFile = null;
         if (options.KeepChapters && options.Container.Chapters && VideoCommandBuilder.ChapterMetadata(info, options) is { } chapterText)
         {
-            chaptersFile = Path.Combine(Path.GetTempPath(), $"winconvert-{Guid.NewGuid():N}.txt");
+            chaptersFile = Path.Combine(Path.GetTempPath(), $"respin-{Guid.NewGuid():N}.txt");
             await File.WriteAllTextAsync(chaptersFile, chapterText, new UTF8Encoding(false), ct).ConfigureAwait(false);
             job = job with { ChaptersFile = chaptersFile };
         }
         if (!copy && tracks.Burn is { IsText: true } burn && options.Start is { } start)
         {
-            burnFile = Path.Combine(Path.GetTempPath(), $"winconvert-{Guid.NewGuid():N}.ass");
+            burnFile = Path.Combine(Path.GetTempPath(), $"respin-{Guid.NewGuid():N}.ass");
             var extract = new List<string> { "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-ss", VideoCommandBuilder.Seconds(start) };
             if (options.End is { } end) extract.AddRange(["-to", VideoCommandBuilder.Seconds(end)]);
             extract.AddRange(burn.ExternalPath is { } external ? ["-i", external] : info.InputArguments(input));
@@ -58,7 +58,7 @@ public sealed partial class VideoConverter(string ffmpegPath)
         {
             if (twoPass)
             {
-                var logDir = Path.Combine(Path.GetTempPath(), "WinConvert", Guid.NewGuid().ToString("N"));
+                var logDir = Path.Combine(Path.GetTempPath(), "Respin", Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(logDir);
                 try
                 {

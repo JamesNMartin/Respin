@@ -37,7 +37,7 @@ public sealed class AudioConverter(string ffmpegPath)
             return null;
         }
 
-        var wav = Path.Combine(Path.GetTempPath(), $"winconvert-{Guid.NewGuid():N}.wav");
+        var wav = Path.Combine(Path.GetTempPath(), $"respin-{Guid.NewGuid():N}.wav");
         try
         {
             var ripping = progress is null ? null : new Scaled(progress, 0, RipShare);

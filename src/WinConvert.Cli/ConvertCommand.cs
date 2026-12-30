@@ -73,11 +73,11 @@ internal static class ConvertCommand
         VideoPreset? builtIn = null;
         if (a.Get("preset") is { } presetName)
         {
-            var store = new PresetStore(Environment.GetEnvironmentVariable("WINCONVERT_PRESETS"));
+            var store = new PresetStore(Environment.GetEnvironmentVariable("RESPIN_PRESETS"));
             saved = store.Find(presetName);
             builtIn = saved is null ? VideoPresets.Find(presetName) : null;
             if (saved is null && builtIn is null)
-                throw new UsageException($"No preset named \"{presetName}\". Run \"winconvert-cli presets\" to list them.");
+                throw new UsageException($"No preset named \"{presetName}\". Run \"respin-cli presets\" to list them.");
         }
 
         var requested = a.Get("format");
@@ -133,7 +133,7 @@ internal static class ConvertCommand
             quality = a.Get("quality") is { } q ? ParseQuality(q, format, caps)
                 : saved is not null && !formatChanged ? saved.Quality : format.DefaultPreset;
             if (!caps.Supports(format, format.GetPreset(quality)))
-                throw new UsageException($"That {format.Name} quality isn't available in this copy of WinConvert.");
+                throw new UsageException($"That {format.Name} quality isn't available in this copy of Respin.");
             var options = new ConversionOptions
             {
                 Format = format,
@@ -235,7 +235,7 @@ internal static class ConvertCommand
             {
                 display.Clear();
                 if (json) Program.WriteJson(new { Error = ex.Message });
-                else Console.Error.WriteLine($"winconvert-cli: {ex.Message} Nothing was converted.");
+                else Console.Error.WriteLine($"respin-cli: {ex.Message} Nothing was converted.");
                 return ExitCodes.SomeFailed;
             }
             catch (OperationCanceledException)
@@ -526,7 +526,7 @@ internal static class ConvertCommand
                     : $"Converted {Count("converted")} of {results.Count} file{(results.Count == 1 ? "" : "s")} in {elapsed.TotalSeconds:0.0}s",
             };
             if (sent > 0) parts.Add($"{sent} sent to the NAS");
-            if (notSent > 0) parts.Add($"{notSent} not sent (kept on this PC; try \"winconvert-cli nas send\")");
+            if (notSent > 0) parts.Add($"{notSent} not sent (kept on this PC; try \"respin-cli nas send\")");
             if (failed > 0) parts.Add($"{failed} failed");
             if (Count("skipped") is var skipped and > 0) parts.Add($"{skipped} skipped");
             if (canceled > 0) parts.Add($"{canceled} canceled");
@@ -554,7 +554,7 @@ internal static class ConvertCommand
             .Where(x => x.p.Label.Contains(value, StringComparison.OrdinalIgnoreCase)).ToList();
         if (match.Count == 1) return match[0].i;
         throw new UsageException(
-            $"--quality for {format.Name} is a number from 1 to {format.Presets.Count}. Run \"winconvert-cli formats {format.Id}\" to see them.");
+            $"--quality for {format.Name} is a number from 1 to {format.Presets.Count}. Run \"respin-cli formats {format.Id}\" to see them.");
     }
 
     private static int ParseRate(string value)

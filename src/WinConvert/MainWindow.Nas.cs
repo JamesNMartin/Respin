@@ -66,7 +66,7 @@ public sealed partial class MainWindow
         {
             XamlRoot = Content.XamlRoot,
             Title = $"Remove \"{nas.Name}\"?",
-            Content = "WinConvert forgets this connection and its password. Files on the NAS stay there.",
+            Content = "Respin forgets this connection and its password. Files on the NAS stay there.",
             PrimaryButtonText = "Remove",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,

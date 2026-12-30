@@ -5,7 +5,7 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <RootNamespace>WinConvert</RootNamespace>
-    <AssemblyName>WinConvert</AssemblyName>
+    <AssemblyName>Respin</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\WinConvert.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
@@ -21,6 +21,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <AssemblyMetadata Include="UpdateRepository" Value="$(RepositoryUrl)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Assets\WinConvert.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\WinConvert.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -30,6 +34,8 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- Keep the same version as the vpk tool in build/package.ps1. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>
@@ -52,6 +58,6 @@
   </Target>
   <Target Name="CheckBundledFfmpeg" BeforeTargets="Build" Condition="!Exists('$(BundledFfmpegDir)ffmpeg.exe')">
     <Error Condition="'$(Configuration)' == 'Release'" Text="The built-in FFmpeg is missing. Run build\ffmpeg\build.ps1 before building a release." />
-    <Warning Condition="'$(Configuration)' != 'Release'" Text="The built-in FFmpeg is missing, so WinConvert can't convert anything. Run build\ffmpeg\build.ps1." />
+    <Warning Condition="'$(Configuration)' != 'Release'" Text="The built-in FFmpeg is missing, so Respin can't convert anything. Run build\ffmpeg\build.ps1." />
   </Target>
 </Project>

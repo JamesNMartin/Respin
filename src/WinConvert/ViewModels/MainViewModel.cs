@@ -58,6 +58,7 @@ public sealed partial class MainViewModel : ObservableObject
         OpenFolderWhenDone = _settings.OpenFolderWhenDone;
         ReloadPresets();
         LoadNas();
+        CheckUpdatesOnStart = _settings.CheckForUpdates;
         StatusMessage = "";
         ThemeIndex = Math.Clamp(_settings.Theme, 0, 2);
         BackdropIndex = Math.Clamp(_settings.Backdrop, 0, 3);
@@ -345,7 +346,7 @@ public sealed partial class MainViewModel : ObservableObject
         var index = Formats.ToList().FindIndex(f => f.Id == preset.FormatId);
         if (index < 0)
         {
-            StatusMessage = $"The preset \"{preset.Name}\" uses a format this copy of WinConvert can't produce.";
+            StatusMessage = $"The preset \"{preset.Name}\" uses a format this copy of Respin can't produce.";
             return;
         }
         if (preset.Quality >= 0) _settings.PresetByFormat[preset.FormatId] = preset.Quality;
@@ -362,7 +363,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanStart), nameof(ConvertButtonText), nameof(CanEditQueue), nameof(IsNextStep), nameof(IsConvertStep), nameof(CanSendAgain))]
+    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanStart), nameof(ConvertButtonText), nameof(CanEditQueue), nameof(IsNextStep), nameof(IsConvertStep), nameof(CanSendAgain), nameof(CanInstallUpdate))]
     public partial bool IsBusy { get; set; }
 
     public bool IsIdle => !IsBusy;
@@ -382,7 +383,7 @@ public sealed partial class MainViewModel : ObservableObject
     public partial string EngineDescription { get; set; } = "";
 
     public string AppVersion =>
-        $"WinConvert {typeof(MainViewModel).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        $"Respin {typeof(MainViewModel).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "1.0"}";
 
     [ObservableProperty]
@@ -562,7 +563,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public async Task<DiscInfo> ScanDiscAsync(string path, CancellationToken ct)
     {
-        if (_ffmpeg is not { } ff) throw new DiscException("WinConvert is still starting. Try again in a moment.");
+        if (_ffmpeg is not { } ff) throw new DiscException("Respin is still starting. Try again in a moment.");
         return await new DiscScanner(ff.Ffmpeg).ScanAsync(path, ct);
     }
 
@@ -992,7 +993,7 @@ public sealed partial class MainViewModel : ObservableObject
         var options = Video.ToOptions();
         if (options.Upscaler == Upscaler.RtxVsr && !Video.IsVsrAvailable) options = options with { Upscaler = Upscaler.Standard };
         var seconds = (info.Duration?.TotalSeconds ?? 0) * Math.Clamp(fraction, 0, 0.98);
-        var png = Path.Combine(Path.GetTempPath(), "WinConvert", "preview", $"{Guid.NewGuid():N}.png");
+        var png = Path.Combine(Path.GetTempPath(), "Respin", "preview", $"{Guid.NewGuid():N}.png");
         Directory.CreateDirectory(Path.GetDirectoryName(png)!);
         await new VideoConverter(ff.Ffmpeg).RenderPreviewAsync(item.SourcePath, info, options, Video.ResolvedEncoder, seconds, png, ct);
         return png;

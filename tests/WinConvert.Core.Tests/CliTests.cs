@@ -6,7 +6,7 @@ namespace WinConvert.Core.Tests;
 
 public sealed class CliTests(SourceFixture fx) : IClassFixture<SourceFixture>, IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WinConvertCli", Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "RespinCli", Guid.NewGuid().ToString("N"));
 
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
@@ -18,7 +18,7 @@ public sealed class CliTests(SourceFixture fx) : IClassFixture<SourceFixture>, I
     private Result Run(params string[] args)
     {
         Directory.CreateDirectory(_dir);
-        var psi = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "winconvert-cli.exe"))
+        var psi = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "respin-cli.exe"))
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -26,22 +26,22 @@ public sealed class CliTests(SourceFixture fx) : IClassFixture<SourceFixture>, I
             CreateNoWindow = true,
             WorkingDirectory = _dir,
         };
-        psi.Environment["WINCONVERT_FFMPEG"] = Path.GetDirectoryName(fx.Paths.Ffmpeg);
-        psi.Environment["WINCONVERT_PRESETS"] = Path.Combine(_dir, "presets.json");
-        psi.Environment["WINCONVERT_NAS"] = Path.Combine(_dir, "nas.json");
+        psi.Environment["RESPIN_FFMPEG"] = Path.GetDirectoryName(fx.Paths.Ffmpeg);
+        psi.Environment["RESPIN_PRESETS"] = Path.Combine(_dir, "presets.json");
+        psi.Environment["RESPIN_NAS"] = Path.Combine(_dir, "nas.json");
         psi.RedirectStandardInput = true;
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         p.StandardInput.Close();
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEndAsync();
-        Assert.True(p.WaitForExit(120_000), "winconvert-cli timed out");
+        Assert.True(p.WaitForExit(120_000), "respin-cli timed out");
         return new Result(p.ExitCode, stdout.Result, stderr.Result);
     }
 
     private void AddUnreachableNas() => new WinConvert.Core.Nas.NasStore(Path.Combine(_dir, "nas.json")).Upsert(new()
     {
-        Id = "winconvert-test-" + Guid.NewGuid().ToString("N"), Name = "Attic", Protocol = WinConvert.Core.Nas.NasProtocol.Sftp,
+        Id = "respin-test-" + Guid.NewGuid().ToString("N"), Name = "Attic", Protocol = WinConvert.Core.Nas.NasProtocol.Sftp,
         Host = "127.0.0.1", Port = 1, UserName = "nobody", Folder = "/media",
     });
 
@@ -227,7 +227,7 @@ public sealed class CliTests(SourceFixture fx) : IClassFixture<SourceFixture>, I
     {
         var r = Run(args.Select(a => a == "{0}" ? fx.Sources["plain.mp3"] : a).ToArray());
         Assert.Equal(2, r.Exit);
-        Assert.Contains("winconvert-cli:", r.Err);
+        Assert.Contains("respin-cli:", r.Err);
     }
 
     [Fact]
@@ -245,6 +245,6 @@ public sealed class CliTests(SourceFixture fx) : IClassFixture<SourceFixture>, I
     {
         Assert.Contains("convert", Run("help").Out);
         Assert.Contains("--if-exists", Run("convert", "--help").Out);
-        Assert.Matches(@"winconvert-cli \d+\.\d+", Run("--version").Out);
+        Assert.Matches(@"respin-cli \d+\.\d+", Run("--version").Out);
     }
 }

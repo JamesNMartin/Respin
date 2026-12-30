@@ -1,19 +1,27 @@
+# Pull requests are built and tested. Every push to main is also published as a release, which installed copies update to.
+# Started by hand, it publishes the version typed in, or only builds when none is.
 name: Build and release
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    paths-ignore: ['**.md']
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, such as 1.2.0 or 1.2.0-beta.1. Empty only builds and tests.
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  # Releases wait for each other, so that two never take the same version.
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ffmpeg:
@@ -22,22 +30,39 @@ jobs:
     timeout-minutes: 90
     outputs:
       version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
     steps:
       - uses: actions/checkout@v5
 
       - name: Work out the version
         id: version
         shell: pwsh
+        env:
+          WANTED: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            $v = $env:GITHUB_REF_NAME -replace '^v', ''
-          } else {
-            $v = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-            $v = "$v-ci.$env:GITHUB_RUN_NUMBER"
+          $base = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $release = $env:GITHUB_EVENT_NAME -eq 'push' -or [bool]$env:WANTED
+          if ($release) {
+            $tags = @(gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref') -replace '^refs/tags/v'
+            if ($LASTEXITCODE) { throw 'The tags could not be listed.' }
           }
-          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "'$env:GITHUB_REF_NAME' isn't a version tag like v1.2.0" }
+          if ($env:WANTED) {
+            $v = $env:WANTED.Trim() -replace '^v'
+            if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "'$v' is not a version such as 1.2.0." }
+            if ($tags -contains $v) { throw "Version $v exists already." }
+          } elseif ($release) {
+            # The version in Directory.Build.props, or the one after the newest release when that is as high.
+            $next = [version]$base
+            $newest = $tags -match '^\d+\.\d+\.\d+$' | ForEach-Object { [version]$_ } | Sort-Object | Select-Object -Last 1
+            if ($newest -and $newest -ge $next) { $next = [version]::new($newest.Major, $newest.Minor, $newest.Build + 1) }
+            $v = "$next"
+          } else {
+            $v = "$base-ci.$env:GITHUB_RUN_NUMBER"
+          }
           "version=$v" >> $env:GITHUB_OUTPUT
-          Write-Host "Version $v"
+          "release=$("$release".ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v, release: $release"
 
       - name: Restore FFmpeg from cache
         id: cache
@@ -63,11 +88,11 @@ jobs:
         run: |
           mkdir -p dist
           cd build/ffmpeg/out/sources
-          zip -q -r "$GITHUB_WORKSPACE/dist/WinConvert-${{ steps.version.outputs.version }}-ffmpeg-sources.zip" .
+          zip -q -r "$GITHUB_WORKSPACE/dist/Respin-${{ steps.version.outputs.version }}-ffmpeg-sources.zip" .
 
       - uses: actions/upload-artifact@v5
         with:
-          name: WinConvert-${{ steps.version.outputs.version }}-ffmpeg-sources
+          name: Respin-${{ steps.version.outputs.version }}-ffmpeg-sources
           path: dist/*.zip
           if-no-files-found: error
           compression-level: 0
@@ -75,7 +100,7 @@ jobs:
   app:
     name: App (${{ matrix.arch }})
     needs: ffmpeg
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: true
@@ -83,9 +108,11 @@ jobs:
         include:
           - arch: x64
             rid: win-x64
+            os: windows-latest
             test: true
           - arch: ARM64
             rid: win-arm64
+            os: windows-11-arm
             test: false
     env:
       VERSION: ${{ needs.ffmpeg.outputs.version }}
@@ -111,7 +138,7 @@ jobs:
       - name: Test
         if: matrix.test
         env:
-          WINCONVERT_TEST_FFMPEG: ${{ github.workspace }}\build\ffmpeg\out\win-x64
+          RESPIN_TEST_FFMPEG: ${{ github.workspace }}\build\ffmpeg\out\win-x64
         run: dotnet test tests/WinConvert.Core.Tests -c Release --logger "console;verbosity=minimal"
 
       - name: Publish
@@ -119,31 +146,45 @@ jobs:
           dotnet publish src/WinConvert/WinConvert.csproj
           -c Release -r ${{ matrix.rid }} -p:Platform=${{ matrix.arch }} --self-contained
           -p:Version=${{ env.VERSION }}
-          -o publish/WinConvert
+          -o publish/Respin
 
       - name: Check the package
         shell: pwsh
         run: |
-          foreach ($f in 'WinConvert.exe', 'winconvert-cli.exe', 'ffmpeg\ffmpeg.exe', 'ffmpeg\ffprobe.exe', 'ffmpeg\licenses') {
-            if (-not (Test-Path "publish/WinConvert/$f")) { throw "The published app is missing $f" }
+          foreach ($f in 'Respin.exe', 'respin-cli.exe', 'ffmpeg\ffmpeg.exe', 'ffmpeg\ffprobe.exe', 'ffmpeg\licenses') {
+            if (-not (Test-Path "publish/Respin/$f")) { throw "The published app is missing $f" }
           }
 
-      - name: Zip
+      - name: Package
         shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path publish/WinConvert -DestinationPath "dist/WinConvert-$env:VERSION-${{ matrix.rid }}.zip"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          ./build/package.ps1 -Runtime ${{ matrix.rid }} -Version $env:VERSION
+          -PreviousReleases "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
+
+      - name: Install, update and uninstall
+        shell: pwsh
+        run: ./build/test-installer.ps1 -Runtime ${{ matrix.rid }} -Version $env:VERSION
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screenshots-${{ matrix.rid }}
+          path: artifacts/screenshots
+          if-no-files-found: ignore
+          retention-days: 7
 
       - uses: actions/upload-artifact@v5
         with:
-          name: WinConvert-${{ env.VERSION }}-${{ matrix.rid }}
-          path: dist/*.zip
+          name: Respin-${{ env.VERSION }}-${{ matrix.rid }}
+          path: dist/*
           if-no-files-found: error
           compression-level: 0
 
   release:
     name: GitHub release
-    if: github.ref_type == 'tag'
+    if: needs.ffmpeg.outputs.release == 'true'
     needs: [ffmpeg, app]
     runs-on: ubuntu-latest
     permissions:
@@ -153,7 +194,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v5
         with:
-          pattern: WinConvert-*
+          pattern: Respin-*
           path: dist
           merge-multiple: true
 
@@ -161,10 +202,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          (cd dist && sha256sum -- *) > SHA256SUMS.txt
+          mv SHA256SUMS.txt dist/
+          cat > notes.md <<'END'
+          **Setup** installs Respin for your account, without administrator rights. **Portable** runs from any folder. Both can update themselves from here.
+          Take x64 for most PCs and arm64 for ARM PCs, such as Snapdragon laptops.
+
+          The files aren't signed, so Windows may warn about them. `SHA256SUMS.txt` has their checksums. The `.nupkg` and `.json` files are for the updater, and `ffmpeg-sources` is the source code of the built-in FFmpeg.
+          END
           prerelease=()
           [[ $VERSION == *-* ]] && prerelease=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" dist/*.zip \
+          gh release create "v$VERSION" dist/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "WinConvert $VERSION" \
+            --target "$GITHUB_SHA" \
+            --title "Respin $VERSION" \
+            --notes-file notes.md \
             --generate-notes \
             "${prerelease[@]}"

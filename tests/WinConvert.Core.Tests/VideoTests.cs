@@ -8,14 +8,14 @@ public sealed class VideoFixture : IDisposable
 {
     public FfmpegLocator.FfmpegPaths Paths { get; }
     public FfmpegLocator.FfmpegPaths Tool { get; }
-    public string Dir { get; } = Path.Combine(Path.GetTempPath(), "WinConvertVideo", Guid.NewGuid().ToString("N"), "it's [a] test, folder");
+    public string Dir { get; } = Path.Combine(Path.GetTempPath(), "RespinVideo", Guid.NewGuid().ToString("N"), "it's [a] test, folder");
     public Dictionary<string, string> Sources { get; } = [];
     public IReadOnlySet<string> Working { get; }
 
     public VideoFixture()
     {
         Tool = FfmpegLocator.Find(includeAppFolder: false) ?? throw new InvalidOperationException("FFmpeg not found; install it to run these tests.");
-        var underTest = Environment.GetEnvironmentVariable("WINCONVERT_TEST_FFMPEG");
+        var underTest = Environment.GetEnvironmentVariable("RESPIN_TEST_FFMPEG");
         Paths = string.IsNullOrWhiteSpace(underTest) ? Tool : FfmpegLocator.Find(underTest) ?? throw new InvalidOperationException($"No FFmpeg in {underTest}.");
         Directory.CreateDirectory(Dir);
 
@@ -80,7 +80,7 @@ public sealed class VideoFixture : IDisposable
 
 public sealed class VideoTests(VideoFixture fx) : IClassFixture<VideoFixture>, IDisposable
 {
-    private readonly string _out = Path.Combine(Path.GetTempPath(), "WinConvertVideoOut", Guid.NewGuid().ToString("N"));
+    private readonly string _out = Path.Combine(Path.GetTempPath(), "RespinVideoOut", Guid.NewGuid().ToString("N"));
 
     public void Dispose() { try { Directory.Delete(_out, true); } catch { } }
 
@@ -308,19 +308,19 @@ public sealed class VideoTests(VideoFixture fx) : IClassFixture<VideoFixture>, I
 
 public sealed class CliVideoTests(VideoFixture fx) : IClassFixture<VideoFixture>, IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WinConvertCliVideo", Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "RespinCliVideo", Guid.NewGuid().ToString("N"));
 
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
     private (int Exit, string Out, string Err) Run(params string[] args)
     {
         Directory.CreateDirectory(_dir);
-        var psi = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "winconvert-cli.exe"))
+        var psi = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "respin-cli.exe"))
         {
             RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = _dir,
         };
-        psi.Environment["WINCONVERT_FFMPEG"] = Path.GetDirectoryName(fx.Paths.Ffmpeg);
-        psi.Environment["WINCONVERT_PRESETS"] = Path.Combine(_dir, "presets.json");
+        psi.Environment["RESPIN_FFMPEG"] = Path.GetDirectoryName(fx.Paths.Ffmpeg);
+        psi.Environment["RESPIN_PRESETS"] = Path.Combine(_dir, "presets.json");
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         var stdout = p.StandardOutput.ReadToEndAsync();
@@ -402,7 +402,7 @@ public sealed class CliVideoTests(VideoFixture fx) : IClassFixture<VideoFixture>
 
 public sealed class RtxVsrTests(VideoFixture fx) : IClassFixture<VideoFixture>, IDisposable
 {
-    private readonly string _out = Path.Combine(Path.GetTempPath(), "WinConvertVsr", Guid.NewGuid().ToString("N"));
+    private readonly string _out = Path.Combine(Path.GetTempPath(), "RespinVsr", Guid.NewGuid().ToString("N"));
 
     public void Dispose() { try { Directory.Delete(_out, true); } catch { } }
 

@@ -42,8 +42,8 @@ internal static class Program
         }
         catch (UsageException ex)
         {
-            Console.Error.WriteLine($"winconvert-cli: {ex.Message}");
-            Console.Error.WriteLine("Run \"winconvert-cli help\" for usage.");
+            Console.Error.WriteLine($"respin-cli: {ex.Message}");
+            Console.Error.WriteLine("Run \"respin-cli help\" for usage.");
             return ExitCodes.Usage;
         }
         catch (EngineMissingException)
@@ -63,7 +63,7 @@ internal static class Program
         {
             var engine = FindEngine();
             var caps = engine is null ? null : await FfmpegCapabilities.ReadAsync(engine.Ffmpeg);
-            Console.WriteLine($"winconvert-cli {Version}");
+            Console.WriteLine($"respin-cli {Version}");
             Console.WriteLine(caps is null ? "FFmpeg: not found" : $"FFmpeg {caps.Version}");
             return ExitCodes.Ok;
         }
@@ -89,7 +89,7 @@ internal static class Program
 
     public static FfmpegLocator.FfmpegPaths? FindEngine()
     {
-        var overrideDir = Environment.GetEnvironmentVariable("WINCONVERT_FFMPEG");
+        var overrideDir = Environment.GetEnvironmentVariable("RESPIN_FFMPEG");
         return string.IsNullOrWhiteSpace(overrideDir) ? FfmpegLocator.FindBuiltIn() : FfmpegLocator.Find(overrideDir);
     }
 
@@ -142,7 +142,7 @@ internal static class Program
             WriteJson(all.Select(f => new { f.Id, f.Name, f.Extension, f.Category, f.Lossless }));
             return ExitCodes.Ok;
         }
-        Console.WriteLine("Video (keeps the picture; see \"winconvert-cli help convert\" for video options)");
+        Console.WriteLine("Video (keeps the picture; see \"respin-cli help convert\" for video options)");
         foreach (var c in VideoCatalog.Containers)
             Console.WriteLine($"  {c.Id,-12} {c.Name}: {string.Join(", ", c.Codecs.Where(x => x != VideoCodec.Copy).Select(x => VideoCatalog.CodecName(x).Split(' ')[0]))}");
         Console.WriteLine();
@@ -153,7 +153,7 @@ internal static class Program
             foreach (var f in group) Console.WriteLine($"  {f.Id,-12} {f.Name} (.{f.Extension})");
             Console.WriteLine();
         }
-        Console.WriteLine("Use the id with -f. \"winconvert-cli formats <id>\" lists its quality settings.");
+        Console.WriteLine("Use the id with -f. \"respin-cli formats <id>\" lists its quality settings.");
         return ExitCodes.Ok;
     }
 
@@ -161,8 +161,8 @@ internal static class Program
     {
         var f = FormatCatalog.All.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase))
              ?? FormatCatalog.All.FirstOrDefault(x => string.Equals(x.Extension, id.TrimStart('.'), StringComparison.OrdinalIgnoreCase))
-             ?? throw new UsageException($"Unknown format \"{id}\". Run \"winconvert-cli formats\" to list them.");
-        if (!caps.Supports(f)) throw new UsageException($"{f.Name} isn't available in this copy of WinConvert.");
+             ?? throw new UsageException($"Unknown format \"{id}\". Run \"respin-cli formats\" to list them.");
+        if (!caps.Supports(f)) throw new UsageException($"{f.Name} isn't available in this copy of Respin.");
         return f;
     }
 
@@ -219,7 +219,7 @@ internal static class Program
     private static int Presets(ParsedArgs a)
     {
         a.MaxPositionals(0);
-        var store = new PresetStore(Environment.GetEnvironmentVariable("WINCONVERT_PRESETS"));
+        var store = new PresetStore(Environment.GetEnvironmentVariable("RESPIN_PRESETS"));
         var presets = store.Load();
         if (a.Has("json"))
         {
@@ -230,8 +230,8 @@ internal static class Program
             });
             return ExitCodes.Ok;
         }
-        Console.WriteLine("Your presets (saved in WinConvert):");
-        if (presets.Count == 0) Console.WriteLine("  none yet. Save one in WinConvert with the Presets button.");
+        Console.WriteLine("Your presets (saved in Respin):");
+        if (presets.Count == 0) Console.WriteLine("  none yet. Save one in Respin with the Presets button.");
         foreach (var p in presets)
         {
             var parts = new List<string>();
@@ -262,7 +262,7 @@ internal static class Program
             foreach (var p in group) Console.WriteLine($"    {p.Name}: {p.Description}");
         }
         Console.WriteLine();
-        Console.WriteLine("Use one with: winconvert-cli convert <files> -p \"name\"");
+        Console.WriteLine("Use one with: respin-cli convert <files> -p \"name\"");
         return ExitCodes.Ok;
     }
 
@@ -302,7 +302,7 @@ internal static class Program
 
     public static int EngineMissing()
     {
-        Console.Error.WriteLine("winconvert-cli: the built-in audio engine (the ffmpeg folder next to winconvert-cli.exe) is missing. Reinstall WinConvert.");
+        Console.Error.WriteLine("respin-cli: the built-in audio engine (the ffmpeg folder next to respin-cli.exe) is missing. Reinstall Respin.");
         return ExitCodes.NoEngine;
     }
 }

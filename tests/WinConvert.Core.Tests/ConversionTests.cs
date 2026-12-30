@@ -7,13 +7,13 @@ public sealed class SourceFixture : IDisposable
 {
     public FfmpegLocator.FfmpegPaths Paths { get; }
     public FfmpegLocator.FfmpegPaths Tool { get; }
-    public string Dir { get; } = Path.Combine(Path.GetTempPath(), "WinConvertTests", Guid.NewGuid().ToString("N"));
+    public string Dir { get; } = Path.Combine(Path.GetTempPath(), "RespinTests", Guid.NewGuid().ToString("N"));
     public Dictionary<string, string> Sources { get; } = [];
 
     public SourceFixture()
     {
         Tool = FfmpegLocator.Find(includeAppFolder: false) ?? throw new InvalidOperationException("FFmpeg not found; install it to run these tests.");
-        var underTest = Environment.GetEnvironmentVariable("WINCONVERT_TEST_FFMPEG");
+        var underTest = Environment.GetEnvironmentVariable("RESPIN_TEST_FFMPEG");
         Paths = string.IsNullOrWhiteSpace(underTest)
             ? Tool
             : FfmpegLocator.Find(underTest) ?? throw new InvalidOperationException($"No ffmpeg.exe and ffprobe.exe in {underTest}.");

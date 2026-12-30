@@ -174,7 +174,7 @@ public sealed class NasPlanTests
 public sealed class NasUploaderTests : IDisposable
 {
     private static readonly NasConnection Nas = new() { Name = "Home", Host = "nas", Share = "media" };
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WinConvertNas", Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "RespinNas", Guid.NewGuid().ToString("N"));
     private string Remote => Path.Combine(_dir, "remote");
 
     public NasUploaderTests() => Directory.CreateDirectory(Remote);
@@ -411,8 +411,8 @@ public sealed class NasServerFactAttribute : FactAttribute
 {
     public NasServerFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WINCONVERT_TEST_NAS")))
-            Skip = "Set WINCONVERT_TEST_NAS to run against tests/nas-servers.";
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RESPIN_TEST_NAS")))
+            Skip = "Set RESPIN_TEST_NAS to run against tests/nas-servers.";
     }
 }
 
@@ -420,17 +420,17 @@ public sealed class NasServerTheoryAttribute : TheoryAttribute
 {
     public NasServerTheoryAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WINCONVERT_TEST_NAS")))
-            Skip = "Set WINCONVERT_TEST_NAS to run against tests/nas-servers.";
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RESPIN_TEST_NAS")))
+            Skip = "Set RESPIN_TEST_NAS to run against tests/nas-servers.";
     }
 }
 
 public sealed class NasServerTests : IDisposable
 {
     private const string Password = "nas-test-password";
-    private static readonly string Host = Environment.GetEnvironmentVariable("WINCONVERT_TEST_NAS") ?? "";
-    private static readonly string? KeyFile = Environment.GetEnvironmentVariable("WINCONVERT_TEST_NAS_KEY");
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WinConvertNas", Guid.NewGuid().ToString("N"));
+    private static readonly string Host = Environment.GetEnvironmentVariable("RESPIN_TEST_NAS") ?? "";
+    private static readonly string? KeyFile = Environment.GetEnvironmentVariable("RESPIN_TEST_NAS_KEY");
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "RespinNas", Guid.NewGuid().ToString("N"));
     private readonly string _folder = "test " + Guid.NewGuid().ToString("N")[..8];
 
     public NasServerTests() => Directory.CreateDirectory(_dir);

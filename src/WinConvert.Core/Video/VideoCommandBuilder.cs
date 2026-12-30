@@ -536,7 +536,7 @@ public static class VideoCommandBuilder
 
             if (job.Pass > 0 && bitrate > 0 && VideoCatalog.SupportsTwoPass(e))
             {
-                var log = Path.GetFileName(job.PassLogName ?? "winconvert-pass");
+                var log = Path.GetFileName(job.PassLogName ?? "respin-pass");
                 if (e.FfmpegName == "libx265") x265.AddRange([$"pass={job.Pass}", $"stats={log}.log"]);
                 else args.AddRange(["-pass", job.Pass.ToString(CultureInfo.InvariantCulture), "-passlogfile", log]);
             }

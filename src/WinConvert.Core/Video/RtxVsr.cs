@@ -14,7 +14,7 @@ public static class RtxVsr
 
     public static string Describe(RtxVsrStatus status) => status switch
     {
-        RtxVsrStatus.Available => "RTX Video Super Resolution is ready. WinConvert uses it whenever a video is made bigger.",
+        RtxVsrStatus.Available => "RTX Video Super Resolution is ready. Respin uses it whenever a video is made bigger.",
         RtxVsrStatus.TurnedOff => "Your NVIDIA graphics card supports RTX Video Super Resolution, but it's turned off in the NVIDIA App.",
         RtxVsrStatus.NotSupported => "RTX Video Super Resolution needs an NVIDIA GeForce RTX graphics card and a recent driver.",
         _ => "Checking for RTX Video Super Resolution…",

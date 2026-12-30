@@ -151,7 +151,7 @@ public sealed class DiscScanner(string ffmpegPath)
     }
 
     public static DiscException Protected(DiscKind kind) => new(
-        $"This {DiscInfo.KindText(kind)} is copy-protected, so WinConvert can't read it. Most movies sold in shops are. " +
+        $"This {DiscInfo.KindText(kind)} is copy-protected, so Respin can't read it. Most movies sold in shops are. " +
         "Home movies and discs without copy protection work.");
 
     public static string DiscName(string path)

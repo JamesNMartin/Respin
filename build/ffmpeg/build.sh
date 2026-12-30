@@ -408,7 +408,7 @@ sed -n '1,/\*\//p' "$SRC/amf/AMF/core/Factory.h" > "$OUT/licenses/amf-LICENSE.tx
 sed -n '1,/\*\//p' "$SRC/nv-codec-headers/include/ffnvcodec/nvEncodeAPI.h" > "$OUT/licenses/nv-codec-headers-LICENSE.txt"
 
 {
-  echo "WinConvert FFmpeg build (Windows x64, GPL v3)"
+  echo "Respin FFmpeg build (Windows x64, GPL v3)"
   echo "Built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo
   echo "Sources (name | version | url | sha256):"
@@ -418,7 +418,7 @@ sed -n '1,/\*\//p' "$SRC/nv-codec-headers/include/ffnvcodec/nvEncodeAPI.h" > "$O
   echo "Configuration:"
   grep -m1 '^FFMPEG_CONFIGURATION' config.h 2>/dev/null || sed -n 's/^#define FFMPEG_CONFIGURATION //p' config.h
   echo
-  echo "Build scripts: build/ffmpeg in the WinConvert repository."
+  echo "Build scripts: build/ffmpeg in the Respin repository."
 } > "$OUT/BUILDINFO.txt"
 
 log "Checking DLL imports (should list only Windows system DLLs and FFmpeg's own)"
