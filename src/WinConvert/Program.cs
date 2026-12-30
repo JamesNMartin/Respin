@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -12,6 +13,9 @@ public static partial class Program
 {
     private const string InstanceKey = "Respin.Main";
 
+    public static string Version { get; } = typeof(Program).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "1.0";
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -19,11 +23,13 @@ public static partial class Program
         // Updates are only installed when asked for, never by a second launch while the first is converting.
         VelopackApp.Build()
             .SetAutoApplyOnStartup(false)
-            .OnBeforeUninstallFastCallback(_ => ExplorerMenu.DisableIfOurs())
+            .OnBeforeUninstallFastCallback(_ => Installation.BeforeUninstall())
             .Run();
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        if (RedirectToRunningInstance()) return 0;
+        // The setup program starts the unpacked app this way.
+        if (args is ["--setup", var installer]) App.SetupInstaller = installer;
+        else if (RedirectToRunningInstance()) return 0;
 
         Application.Start(p =>
         {
@@ -31,7 +37,7 @@ public static partial class Program
             SynchronizationContext.SetSynchronizationContext(context);
             _ = new App();
         });
-        return 0;
+        return App.ExitCode;
     }
 
     private static bool RedirectToRunningInstance()

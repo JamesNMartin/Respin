@@ -382,9 +382,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial string EngineDescription { get; set; } = "";
 
-    public string AppVersion =>
-        $"Respin {typeof(MainViewModel).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "1.0"}";
+    public string AppVersion => $"Respin {Program.Version}";
 
     [ObservableProperty]
     public partial int ThemeIndex { get; set; }

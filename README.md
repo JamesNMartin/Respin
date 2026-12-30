@@ -25,8 +25,9 @@ A video and audio converter for Windows. Drop in files or whole folders, pick a 
 Get the latest version from the [Releases page](../../releases/latest). Take `x64` for
 most PCs, or `arm64` for ARM PCs (such as Snapdragon laptops):
 
-- **`Respin-<version>-x64-Setup.exe`** installs Respin for your account and adds it to the Start menu. It doesn't need
-  administrator rights.
+- **`Respin-<version>-x64-Setup.exe`** installs Respin for your account, without administrator rights. You choose the
+  folder, the shortcuts, the right-click menu in File Explorer and whether `respin-cli` works from any command line.
+  `--silent` installs without asking, and `--installto <folder>` chooses the place.
 - **`Respin-<version>-x64-Portable.zip`** runs without installing: unzip it anywhere and run `Respin.exe`.
 
 Respin tells you when a new version is out. Press **Update now** to download it and restart. You can turn this check

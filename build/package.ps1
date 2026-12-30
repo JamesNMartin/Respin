@@ -27,7 +27,7 @@ if ($PreviousReleases) {
     if ($LASTEXITCODE) { Write-Warning 'No earlier release could be downloaded, so this one gets only the full update package.' }
 }
 
-# The id names the install folder in %LOCALAPPDATA%. It must never become plain "Respin": that folder holds the
+# The id names the install folder in %LOCALAPPDATA%, and is also in InstallFolder.cs. It must never become plain "Respin": that folder holds the
 # user's settings, and uninstalling removes the whole install folder.
 $id = 'JamesNMartin.Respin'
 $package = @(
@@ -40,7 +40,21 @@ if ($IsLinux) { $package = @('[win]') + $package }
 if ($LASTEXITCODE) { throw 'Packaging failed.' }
 
 $arch = $Runtime -replace '^win-'
-Copy-Item "$work/$id-$Runtime-Setup.exe" "$OutDir/Respin-$Version-$arch-Setup.exe"
+
+# Velopack's installer has no window for choices. It goes into our setup program, which shows the app's setup window. The
+# installer ends with the package, where the setup program finds the app.
+$installer = Get-Item "$work/$id-$Runtime-Setup.exe"
+$nupkg = Get-Item "$work/$id-$Version-$Runtime-full.nupkg"
+$stream = [IO.File]::OpenRead($installer)
+try {
+    $stream.Position = $stream.Length - $nupkg.Length
+    if ((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash $nupkg).Hash) { throw 'The installer does not end with the package.' }
+} finally { $stream.Dispose() }
+$project = "$PSScriptRoot/../src/WinConvert.Setup"
+Remove-Item -Recurse -Force "$project/obj/Release", "$project/bin/Release" -ErrorAction Ignore
+dotnet publish "$project/WinConvert.Setup.csproj" -c Release -r $Runtime -o "$work/setup" "-p:Version=$Version" "-p:Payload=$installer" "-p:PackageLength=$($nupkg.Length)"
+if ($LASTEXITCODE) { throw 'The setup program could not be built.' }
+Copy-Item "$work/setup/Respin-Setup.exe" "$OutDir/Respin-$Version-$arch-Setup.exe"
 Copy-Item "$work/$id-$Runtime-Portable.zip" "$OutDir/Respin-$Version-$arch-Portable.zip"
 
 # The list also names the downloaded earlier package, which isn't part of this release.

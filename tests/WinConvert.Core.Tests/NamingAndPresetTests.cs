@@ -157,6 +157,31 @@ public sealed class NamingAndPresetTests : IDisposable
     }
 
     [Fact]
+    public void Setup_never_installs_over_other_files()
+    {
+        var folder = Path.Combine(_dir, "install");
+        Assert.Null(InstallFolder.Problem(folder));
+        Directory.CreateDirectory(folder);
+        Assert.Null(InstallFolder.Problem(folder));
+
+        File.WriteAllText(Path.Combine(folder, "mine.txt"), "");
+        Assert.NotNull(InstallFolder.Problem(folder));
+        Assert.Equal(Path.Combine(folder, "Respin"), InstallFolder.Suggest(folder));
+
+        File.WriteAllText(Path.Combine(folder, "Update.exe"), "");
+        Directory.CreateDirectory(Path.Combine(folder, "current"));
+        File.WriteAllText(Path.Combine(folder, "current", "sq.version"), "<id>Another.App</id>");
+        Assert.NotNull(InstallFolder.Problem(folder));
+        File.WriteAllText(Path.Combine(folder, "current", "sq.version"), "<id>JamesNMartin.Respin</id>");
+        Assert.Null(InstallFolder.Problem(folder));
+
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        Assert.Null(InstallFolder.Problem(InstallFolder.Default));
+        foreach (var bad in new[] { "", "Respin", Path.GetPathRoot(_dir)!, local, Path.Combine(local, "Respin"), Path.Combine(local, "respin", "app") })
+            Assert.NotNull(InstallFolder.Problem(bad));
+    }
+
+    [Fact]
     public void Recycle_refuses_drives_without_a_recycle_bin()
     {
         Assert.True(Originals.CanRecycle(Path.Combine(_dir, "a.wav")));
