@@ -136,13 +136,23 @@ It builds FFmpeg on Linux with the same Docker script (cached until `build/ffmpe
 `.nupkg` packages and `releases.<runtime>.json` list that the updater reads. Keep those files on the release, or
 installed copies can't update to it.
 
+### Setup
+
+`Respin-<version>-<arch>-Setup.exe` is `src/WinConvert.Setup`, a small program that carries Velopack's installer. It unpacks
+the app without FFmpeg into a temporary folder and starts it with `--setup <installer>`, which shows `SetupWindow`.
+`Services/Installation.cs` then runs Velopack's installer silently and sets up the shortcuts, File Explorer menu and search
+path that were chosen. With `--silent` there is no window.
+
+Velopack empties a folder it installs over, and uninstalling removes everything in it. `InstallFolder` therefore refuses
+folders with other files. Keep every way to install going through it.
+
 ### Updates
 
 `Services/Updater.cs` asks the GitHub repository that built the app (`RepositoryUrl` in `Directory.Build.props`) for a newer release when the app starts (unless switched off) and from Settings. Nothing is
 downloaded until **Update now** is pressed. Pre-releases are never offered. A copy run from a build folder has no updater, so
 it doesn't show these settings.
 
-- Setup installs to `%LOCALAPPDATA%\JamesNMartin.Respin`. The package id gives the folder its name, so never change it:
+- Setup installs to `%LOCALAPPDATA%\JamesNMartin.Respin` unless another folder is chosen. The package id gives the folder its name, so never change it:
   installed copies would no longer update. Settings are in `%LOCALAPPDATA%\Respin` and stay when uninstalling.
 - GitHub sends requests for a renamed repository on to its new name, so installed copies keep updating after a rename. That
   stops if another repository takes the old name.
@@ -156,6 +166,7 @@ it doesn't show these settings.
 |---|---|
 | `src/WinConvert.Core` | Audio formats, video engine (`Video/`: encoders, command builder, presets), disc reading (`Discs/`), NAS uploads (`Nas/`), probing, naming, presets |
 | `src/WinConvert.Cli` | `respin-cli.exe` |
+| `src/WinConvert.Setup` | The setup program people download |
 | `src/WinConvert` | WinUI 3 app (MVVM with CommunityToolkit.Mvvm) |
 | `build/package.ps1`, `build/test-installer.ps1` | Setup program and update packages, and their test |
 | `tests/WinConvert.Core.Tests` | xUnit tests against real FFmpeg, including the CLI |

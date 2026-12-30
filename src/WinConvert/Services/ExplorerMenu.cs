@@ -17,7 +17,9 @@ public static class ExplorerMenu
 
     private static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Respin.exe");
 
-    private static string Command => $"\"{ExePath}\" \"%1\"";
+    private static string Command => CommandFor(ExePath);
+
+    private static string CommandFor(string program) => $"\"{program}\" \"%1\"";
 
     public static bool IsEnabled
     {
@@ -28,16 +30,18 @@ public static class ExplorerMenu
         }
     }
 
-    public static void Enable()
+    /// <param name="program">The copy of the app to open; this one if left out.</param>
+    public static void Enable(string? program = null)
     {
+        program ??= ExePath;
         foreach (var target in Targets)
         {
             using var verb = Registry.CurrentUser.CreateSubKey($@"{target}\{VerbName}");
             verb.SetValue(null, Label);
-            verb.SetValue("Icon", $"\"{ExePath}\",0");
+            verb.SetValue("Icon", $"\"{program}\",0");
             verb.SetValue("MultiSelectModel", "Player");
             using var command = verb.CreateSubKey("command");
-            command.SetValue(null, Command);
+            command.SetValue(null, CommandFor(program));
         }
     }
 
