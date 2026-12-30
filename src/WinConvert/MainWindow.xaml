@@ -193,6 +193,15 @@
                                     TextWrapping="Wrap"
                                     IsTextSelectionEnabled="True" />
                             </StackPanel>
+                            <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.CanUpdateApp}">
+                                <ToggleSwitch Header="Check for updates when WinConvert starts" IsOn="{x:Bind ViewModel.CheckUpdatesOnStart, Mode=TwoWay}" />
+                                <Button Content="Check for updates" Click="CheckForUpdates_Click" IsEnabled="{x:Bind ViewModel.CanCheckForUpdates, Mode=OneWay}" />
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.UpdateStatus, Mode=OneWay}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
@@ -201,14 +210,30 @@
         <Grid ColumnDefinitions="*,420" ColumnSpacing="12" Padding="16,0,16,16">
 
             <Grid RowDefinitions="Auto,Auto,*">
-                <InfoBar
-                    IsOpen="{x:Bind ViewModel.FfmpegMissing, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.FfmpegMissing, Mode=OneWay}"
-                    Margin="0,0,0,12"
-                    Severity="Error"
-                    IsClosable="False"
-                    Title="WinConvert's audio engine is missing"
-                    Message="Reinstall WinConvert to restore it." />
+                <StackPanel>
+                    <InfoBar
+                        IsOpen="{x:Bind ViewModel.FfmpegMissing, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.FfmpegMissing, Mode=OneWay}"
+                        Margin="0,0,0,12"
+                        Severity="Error"
+                        IsClosable="False"
+                        Title="WinConvert's audio engine is missing"
+                        Message="Reinstall WinConvert to restore it." />
+                    <InfoBar
+                        IsOpen="{x:Bind ViewModel.IsUpdateAvailable, Mode=TwoWay}"
+                        Visibility="{x:Bind ViewModel.IsUpdateAvailable, Mode=OneWay}"
+                        Margin="0,0,0,12"
+                        Severity="Informational"
+                        Title="{x:Bind ViewModel.UpdateTitle, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.UpdateMessage, Mode=OneWay}">
+                        <InfoBar.ActionButton>
+                            <Button
+                                Content="{x:Bind ViewModel.UpdateButtonText, Mode=OneWay}"
+                                Click="InstallUpdate_Click"
+                                IsEnabled="{x:Bind ViewModel.CanInstallUpdate, Mode=OneWay}" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
+                </StackPanel>
 
                 <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">
                     <StackPanel Orientation="Horizontal" Spacing="8">

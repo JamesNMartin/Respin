@@ -122,15 +122,29 @@ container with `-e PUBLIC_KEY=...`.
 
 `.github/workflows/release.yml` builds WinConvert on GitHub Actions:
 
-- **Every push to `main` and every pull request** builds and tests both architectures. The zips are kept as
-  artifacts of the run.
-- **Push a version tag** such as `v1.2.0` (or `v1.2.0-beta.1` for a pre-release) to build, test and publish a
-  GitHub release. The tag sets the app's version.
-- **Run the workflow by hand** from the Actions tab to build and test without releasing. The zips are kept as
-  artifacts of the run.
+- **Every pull request** builds and tests both architectures. The packages are kept as artifacts of the run.
+- **Every push to `main`** does the same and then publishes a GitHub release, unless only `.md` files changed. Its version
+  is the one in `Directory.Build.props`, or the one after the newest release when that is as high. Raise the version
+  there for a new major or minor version.
+- **Run the workflow by hand** from the Actions tab with a version such as `1.2.0`, or `1.2.0-beta.1` for a pre-release, to
+  publish that one. Without a version it only builds and tests.
 
-It builds FFmpeg on Linux with the same Docker script (cached until `build/ffmpeg` changes), runs the tests on
-Windows, and publishes self-contained x64 and ARM64 zips plus a zip of the FFmpeg sources.
+It builds FFmpeg on Linux with the same Docker script (cached until `build/ffmpeg` changes) and runs the tests on Windows.
+`build/package.ps1` then makes the downloads with [Velopack](https://velopack.io): a setup program, a portable zip, and the
+`.nupkg` packages and `releases.<runtime>.json` list that the updater reads. Keep those files on the release, or
+installed copies can't update to it.
+
+### Updates
+
+`Services/Updater.cs` asks GitHub for a newer release when the app starts (unless switched off) and from Settings. Nothing is
+downloaded until **Update now** is pressed. Pre-releases are never offered. A copy run from a build folder has no updater, so
+it doesn't show these settings.
+
+- Setup installs to `%LOCALAPPDATA%\JamesNMartin.WinConvert`. The package id gives the folder its name, so never change it:
+  installed copies would no longer update. Settings are in `%LOCALAPPDATA%\WinConvert` and stay when uninstalling.
+- `WINCONVERT_UPDATES` (a folder with the packages and list) makes the app update from there instead of GitHub.
+  `build/test-installer.ps1` uses it to install, update and uninstall the real packages in every build.
+- Update `Velopack` in `WinConvert.csproj` and `$vpkVersion` in `build/package.ps1` together.
 
 ## Layout
 
@@ -141,4 +155,5 @@ Windows, and publishes self-contained x64 and ARM64 zips plus a zip of the FFmpe
 | `src/WinConvert` | WinUI 3 app (MVVM with CommunityToolkit.Mvvm) |
 | `tests/WinConvert.Core.Tests` | xUnit tests against real FFmpeg, including the CLI |
 | `build/ffmpeg` | Docker build of the bundled FFmpeg |
-| `.github/workflows` | Release build |
+| `build/package.ps1`, `build/test-installer.ps1` | Setup program and update packages, and their test |
+| `.github/workflows` | Build, tests and releases |

@@ -47,6 +47,13 @@ public static class ExplorerMenu
             Registry.CurrentUser.DeleteSubKeyTree($@"{target}\{VerbName}", throwOnMissingSubKey: false);
     }
 
+    /// <summary>For uninstalling: leaves the menu alone when it belongs to another copy of the app.</summary>
+    public static void DisableIfOurs()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey($@"{Targets[0]}\{VerbName}\command");
+        if (string.Equals(key?.GetValue(null) as string, Command, StringComparison.OrdinalIgnoreCase)) Disable();
+    }
+
     public static void MigrateLegacy()
     {
         using var legacy = Registry.CurrentUser.OpenSubKey($@"{Targets[0]}\{LegacyVerbName}");

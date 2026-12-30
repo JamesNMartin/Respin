@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
+using Velopack;
+using WinConvert.Services;
 
 namespace WinConvert;
 
@@ -13,6 +15,13 @@ public static partial class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // Setup and the updater start the app with arguments of their own; Run handles those and exits.
+        // Updates are only installed when asked for, never by a second launch while the first is converting.
+        VelopackApp.Build()
+            .SetAutoApplyOnStartup(false)
+            .OnBeforeUninstallFastCallback(_ => ExplorerMenu.DisableIfOurs())
+            .Run();
+
         WinRT.ComWrappersSupport.InitializeComWrappers();
         if (RedirectToRunningInstance()) return 0;
 

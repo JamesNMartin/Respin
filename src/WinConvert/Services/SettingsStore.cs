@@ -26,6 +26,7 @@ public sealed class AppSettings
     public bool VideoMode { get; set; } = true;
     public WinConvert.Core.Video.VideoSettingsData? Video { get; set; }
     public string? VideoPresetName { get; set; }
+    public bool CheckForUpdates { get; set; } = true;
     public int Theme { get; set; }
     public int Backdrop { get; set; }
 }

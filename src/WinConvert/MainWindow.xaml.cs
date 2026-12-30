@@ -44,6 +44,7 @@ public sealed partial class MainWindow : Window
         ViewModel.PickFolder = PickFolderAsync;
         ViewModel.OpenFolder = OpenFolder;
         ViewModel.OpenDisc = path => ShowDiscDialogAsync(path);
+        ViewModel.CloseForUpdate = Close;
         InitExplorerMenuSwitch();
         AppWindow.Closing += AppWindow_Closing;
         ModeBar.SelectedItem = ModeBar.Items[Math.Clamp(ViewModel.ModeIndex, 0, 1)];
@@ -66,6 +67,7 @@ public sealed partial class MainWindow : Window
             AudioConverter.KillAll();
             ViewModel.SaveSettings();
         };
+        _ = ViewModel.CheckForUpdatesAsync(quiet: true);
     }
 
     private void ApplyTheme()
@@ -472,6 +474,10 @@ public sealed partial class MainWindow : Window
         await dialog.ShowAsync();
         cts?.Cancel();
     }
+
+    private async void CheckForUpdates_Click(object sender, RoutedEventArgs e) => await ViewModel.CheckForUpdatesAsync(quiet: false);
+
+    private async void InstallUpdate_Click(object sender, RoutedEventArgs e) => await ViewModel.InstallUpdateAsync();
 
     private async void CheckVsr_Click(object sender, RoutedEventArgs e) => await ViewModel.CheckRtxVsrAsync();
 

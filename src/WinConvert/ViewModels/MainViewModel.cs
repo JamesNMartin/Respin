@@ -58,6 +58,7 @@ public sealed partial class MainViewModel : ObservableObject
         OpenFolderWhenDone = _settings.OpenFolderWhenDone;
         ReloadPresets();
         LoadNas();
+        CheckUpdatesOnStart = _settings.CheckForUpdates;
         StatusMessage = "";
         ThemeIndex = Math.Clamp(_settings.Theme, 0, 2);
         BackdropIndex = Math.Clamp(_settings.Backdrop, 0, 3);
@@ -362,7 +363,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanStart), nameof(ConvertButtonText), nameof(CanEditQueue), nameof(IsNextStep), nameof(IsConvertStep), nameof(CanSendAgain))]
+    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanStart), nameof(ConvertButtonText), nameof(CanEditQueue), nameof(IsNextStep), nameof(IsConvertStep), nameof(CanSendAgain), nameof(CanInstallUpdate))]
     public partial bool IsBusy { get; set; }
 
     public bool IsIdle => !IsBusy;

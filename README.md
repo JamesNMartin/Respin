@@ -22,9 +22,16 @@ A video and audio converter for Windows. Drop in files or whole folders, pick a 
 
 ## Download
 
-1. Download the latest release from the [Releases page](https://github.com/JamesNMartin/WinConvert/releases/latest):
-   `WinConvert-<version>-win-x64.zip` for most PCs, or `-win-arm64.zip` for ARM PCs (such as Snapdragon laptops).
-2. Unzip it anywhere and run `WinConvert.exe`. Nothing else needs installing.
+Get the latest version from the [Releases page](https://github.com/JamesNMartin/WinConvert/releases/latest). Take `x64` for
+most PCs, or `arm64` for ARM PCs (such as Snapdragon laptops):
+
+- **`WinConvert-<version>-x64-Setup.exe`** installs WinConvert for your account and adds it to the Start menu. It doesn't need
+  administrator rights.
+- **`WinConvert-<version>-x64-Portable.zip`** runs without installing: unzip it anywhere and run `WinConvert.exe`.
+
+WinConvert tells you when a new version is out. Press **Update now** to download it and restart. You can turn this check
+off, or check yourself, in **Settings** ▸ **About**. It asks GitHub for the newest version and sends nothing about you or
+your files.
 
 Windows may show a SmartScreen warning the first time, because WinConvert isn't code-signed. Choose
 **More info** → **Run anyway**.
@@ -145,8 +152,9 @@ ordinary scaling, especially for low-resolution or heavily compressed videos.
 
 ## Command line
 
-`winconvert-cli.exe`, next to `WinConvert.exe`, converts from scripts and the command line with the same settings
-and presets:
+`winconvert-cli.exe`, in the `current` folder of the portable version or in
+`%LOCALAPPDATA%\JamesNMartin.WinConvert\current` when installed, converts from scripts and the command
+line with the same settings and presets:
 
 ```powershell
 .\winconvert-cli convert "D:\Videos" -p "Fast 1080p" -o "D:\Converted"
@@ -171,9 +179,11 @@ everything converted, 1 when some files failed, 2 for a mistake in the command, 
 
 ## Uninstall
 
-If you turned on the File Explorer menu, turn it off in Settings first. If you added a NAS, remove it there too, so its
-saved password is deleted. Then delete the WinConvert folder. To
-remove your settings and presets too, delete `%LOCALAPPDATA%\WinConvert`.
+If you added a NAS, remove it in Settings first, so its saved password is deleted. Then uninstall WinConvert in Windows
+**Settings** ▸ **Apps** ▸ **Installed apps**. For the portable version, turn off the File Explorer menu in WinConvert's Settings
+if you use it, then delete the folder.
+
+To remove your settings and presets too, delete `%LOCALAPPDATA%\WinConvert`.
 
 ## License and credits
 
@@ -185,6 +195,7 @@ x265, SVT-AV1, libvpx, dav1d, libass, libdvdread, libdvdnav, libbluray and other
 `WinConvert-<version>-ffmpeg-sources.zip`.
 
 NAS connections use [SSH.NET](https://github.com/sshnet/SSH.NET), [FluentFTP](https://github.com/robinrodricks/FluentFTP)
-and [Bouncy Castle](https://www.bouncycastle.org). Their licenses are in `THIRD-PARTY-NOTICES.txt`.
+and [Bouncy Castle](https://www.bouncycastle.org), and installing and
+updating uses [Velopack](https://velopack.io). Their licenses are in `THIRD-PARTY-NOTICES.txt`.
 
 Building WinConvert yourself? See [BUILDING.md](BUILDING.md).
