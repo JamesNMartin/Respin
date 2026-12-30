@@ -305,6 +305,22 @@ public sealed class NasUploaderTests : IDisposable
     }
 
     [Fact]
+    public async Task The_original_is_closed_once_sending_ends()
+    {
+        await using var good = Uploader();
+        await using var bad = Uploader(open: _ => new FlakySession(Remote, truncate: true));
+        for (var i = 0; i < 100; i++)
+        {
+            var local = Local($"{i}.mp3");
+            await good.SendAsync(local, $"{i}.mp3");
+            using (new FileStream(local, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            if (i % 10 != 0) continue;
+            await Assert.ThrowsAsync<NasException>(() => bad.SendAsync(local, "bad.mp3"));
+            using (new FileStream(local, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+        }
+    }
+
+    [Fact]
     public async Task A_connection_lost_while_renaming_does_not_send_the_file_twice()
     {
         await using var uploader = Uploader(open: n => new FlakySession(Remote, loseAfterMove: n == 1));

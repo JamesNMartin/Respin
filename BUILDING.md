@@ -160,4 +160,5 @@ it doesn't show these settings.
 | `build/package.ps1`, `build/test-installer.ps1` | Setup program and update packages, and their test |
 | `tests/WinConvert.Core.Tests` | xUnit tests against real FFmpeg, including the CLI |
 | `build/ffmpeg` | Docker build of the bundled FFmpeg |
+| `build/icon` | App icon: SVG sources, and `render.mjs`, which turns them into `WinConvert.ico` and `WinConvert.png` |
 | `.github/workflows` | Release build |
