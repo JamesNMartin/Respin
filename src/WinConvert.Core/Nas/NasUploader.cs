@@ -183,18 +183,19 @@ public sealed class NasUploader : IAsyncDisposable
 
         var source = new FileStream(localFile, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 18, FileOptions.Asynchronous | FileOptions.SequentialScan);
         var upload = session.UploadAsync(source, temp, Sent, watchdog.Token);
-        _ = upload.ContinueWith(t =>
+        var closed = upload.ContinueWith(t =>
         {
             _ = t.Exception;
             source.Dispose();
         }, TaskScheduler.Default);
         try
         {
-            await upload.WaitAsync(watchdog.Token);
+            await closed.WaitAsync(watchdog.Token);
+            await upload;
         }
         catch (OperationCanceledException)
         {
-            await Task.WhenAny(upload, Task.Delay(TimeSpan.FromSeconds(3), CancellationToken.None));
+            await Task.WhenAny(closed, Task.Delay(TimeSpan.FromSeconds(3), CancellationToken.None));
             ct.ThrowIfCancellationRequested();
             throw new NasException($"{Connection.Host} stopped responding.", NasProblem.Unreachable, transient: true);
         }

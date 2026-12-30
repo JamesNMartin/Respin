@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Master drawing, used at 40 px and up. Two arrows (convert) around a play button (video and audio). -->
+  <defs>
+    <linearGradient id="arrows" gradientUnits="userSpaceOnUse" x1="60" y1="20" x2="196" y2="236">
+      <stop stop-color="#5BF0B8"/>
+      <stop offset=".5" stop-color="#17C9B0"/>
+      <stop offset="1" stop-color="#0E94C8"/>
+    </linearGradient>
+    <linearGradient id="play" gradientUnits="userSpaceOnUse" x1="128" y1="84" x2="128" y2="172">
+      <stop stop-color="#D4F55A"/>
+      <stop offset="1" stop-color="#6FD93B"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#arrows)" stroke-width="32" stroke-linecap="round">
+    <path d="M35.0 94.1A99 99 0 0 1 201.6 61.8"/>
+    <path d="M221.0 161.9A99 99 0 0 1 54.4 194.2"/>
+  </g>
+  <path fill="url(#arrows)" d="M225.2 43.3A5 5 0 0 1 232.8 47.8L230.0 101.4A5 5 0 0 1 223.0 105.7L173.9 84.0A5 5 0 0 1 173.3 75.2ZM30.8 212.7A5 5 0 0 1 23.2 208.2L26.0 154.6A5 5 0 0 1 33.0 150.3L82.1 172.0A5 5 0 0 1 82.7 180.8Z"/>
+  <path fill="url(#play)" d="M98.0 95.1A12 12 0 0 1 116.1 84.8L171.4 117.7A12 12 0 0 1 171.4 138.3L116.1 171.2A12 12 0 0 1 98.0 160.9Z"/>
+</svg>

@@ -141,4 +141,5 @@ Windows, and publishes self-contained x64 and ARM64 zips plus a zip of the FFmpe
 | `src/WinConvert` | WinUI 3 app (MVVM with CommunityToolkit.Mvvm) |
 | `tests/WinConvert.Core.Tests` | xUnit tests against real FFmpeg, including the CLI |
 | `build/ffmpeg` | Docker build of the bundled FFmpeg |
+| `build/icon` | App icon: SVG sources, and `render.mjs`, which turns them into `WinConvert.ico` and `WinConvert.png` |
 | `.github/workflows` | Release build |

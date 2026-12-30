@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Adjusted for 20 px, with the play button lined up to the pixel grid. -->
+  <defs>
+    <linearGradient id="arrows" gradientUnits="userSpaceOnUse" x1="60" y1="20" x2="196" y2="236">
+      <stop stop-color="#5BF0B8"/>
+      <stop offset=".5" stop-color="#17C9B0"/>
+      <stop offset="1" stop-color="#0E94C8"/>
+    </linearGradient>
+    <linearGradient id="play" gradientUnits="userSpaceOnUse" x1="128" y1="84" x2="128" y2="172">
+      <stop stop-color="#D4F55A"/>
+      <stop offset="1" stop-color="#6FD93B"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#arrows)" stroke-width="32" stroke-linecap="round">
+    <path d="M32.8 83.6A105 105 0 0 1 204.8 56.4"/>
+    <path d="M223.2 172.4A105 105 0 0 1 51.2 199.6"/>
+  </g>
+  <path fill="url(#arrows)" d="M235.3 32.6A2 2 0 0 1 238.4 34.3L236.8 104.7A2 2 0 0 1 234.0 106.5L169.5 78.4A2 2 0 0 1 169.2 74.9ZM20.7 223.4A2 2 0 0 1 17.6 221.7L19.2 151.3A2 2 0 0 1 22.0 149.5L86.5 177.6A2 2 0 0 1 86.8 181.1Z"/>
+  <path fill="url(#play)" d="M102.4 81.0A4 4 0 0 1 108.4 77.6L187.3 124.6A4 4 0 0 1 187.3 131.4L108.4 178.4A4 4 0 0 1 102.4 175.0Z"/>
+</svg>
