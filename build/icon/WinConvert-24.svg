@@ -1,25 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <!-- Redrawn on the 24 px grid so the bars stay sharp. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Adjusted for 24 px, with the play button lined up to the pixel grid. -->
   <defs>
-    <linearGradient id="solid" gradientUnits="userSpaceOnUse" x1="1" y1="1.44" x2="9" y2="22.56">
-      <stop stop-color="#27B9EE"/>
-      <stop offset="1" stop-color="#0A5FC4"/>
+    <linearGradient id="arrows" gradientUnits="userSpaceOnUse" x1="60" y1="20" x2="196" y2="236">
+      <stop stop-color="#5BF0B8"/>
+      <stop offset=".5" stop-color="#17C9B0"/>
+      <stop offset="1" stop-color="#0E94C8"/>
     </linearGradient>
-    <linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="9" y1="0" x2="22.8" y2="0">
-      <stop stop-color="#1C93DE" stop-opacity=".5"/>
-      <stop offset="1" stop-color="#1C93DE" stop-opacity=".28"/>
+    <linearGradient id="play" gradientUnits="userSpaceOnUse" x1="128" y1="84" x2="128" y2="172">
+      <stop stop-color="#D4F55A"/>
+      <stop offset="1" stop-color="#6FD93B"/>
     </linearGradient>
-    <linearGradient id="sound" gradientUnits="userSpaceOnUse" x1="0" y1="5.28" x2="0" y2="18.72">
-      <stop stop-color="#FFC23D"/>
-      <stop offset="1" stop-color="#FB8A0A"/>
-    </linearGradient>
-    <clipPath id="left"><path d="M0 0H9V24H0Z"/></clipPath>
-    <clipPath id="right"><path d="M9 0H24V24H9Z"/></clipPath>
   </defs>
-  <path fill="url(#glass)" clip-path="url(#right)" d="M1.0 3.5A2.2 2.2 0 0 1 4.2 1.5L21.9 10.0A2.2 2.2 0 0 1 21.9 14.0L4.2 22.5A2.2 2.2 0 0 1 1.0 20.5Z"/>
-  <path fill="url(#solid)" clip-path="url(#left)" d="M1.0 3.5A2.2 2.2 0 0 1 4.2 1.5L21.9 10.0A2.2 2.2 0 0 1 21.9 14.0L4.2 22.5A2.2 2.2 0 0 1 1.0 20.5Z"/>
-  <g fill="url(#sound)">
-    <rect x="11" y="6" width="3" height="12" rx="1.5"/>
-    <rect x="16" y="9" width="3" height="6" rx="1.5"/>
+  <g fill="none" stroke="url(#arrows)" stroke-width="33" stroke-linecap="round">
+    <path d="M33.0 85.7A104 104 0 0 1 204.1 57.1"/>
+    <path d="M223.0 170.3A104 104 0 0 1 51.9 198.9"/>
   </g>
+  <path fill="url(#arrows)" d="M233.7 33.9A2 2 0 0 1 236.8 35.6L235.0 103.7A2 2 0 0 1 232.2 105.5L169.6 78.6A2 2 0 0 1 169.3 75.1ZM22.3 222.1A2 2 0 0 1 19.2 220.4L21.0 152.3A2 2 0 0 1 23.8 150.5L86.4 177.4A2 2 0 0 1 86.7 180.9Z"/>
+  <path fill="url(#play)" d="M106.7 84.6A6 6 0 0 1 115.8 79.4L188.8 122.8A6 6 0 0 1 188.8 133.2L115.8 176.6A6 6 0 0 1 106.7 171.4Z"/>
 </svg>
